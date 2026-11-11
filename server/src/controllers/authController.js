@@ -20,7 +20,7 @@ const publicUser = (user) => ({
 
 // POST /api/auth/register
 exports.register = asyncHandler(async (req, res) => {
-  const { username, email, password } = req.body;
+  const { username, email, password } = req.body || {};
 
   if (!isStrongPassword(password)) {
     throw httpError(400, 'Password must be at least 8 characters and contain a letter and a number');
@@ -37,7 +37,7 @@ exports.register = asyncHandler(async (req, res) => {
 
 // POST /api/auth/login
 exports.login = asyncHandler(async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
   if (!email || !password) throw httpError(400, 'Email and password are required');
 
   const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash');

@@ -4,6 +4,7 @@ const Clip = require('../models/Clip');
 const Comment = require('../models/Comment');
 const httpError = require('../utils/httpError');
 const asyncHandler = require('../utils/asyncHandler');
+const transcodeQueue = require('../queues/transcodeQueue');
 
 const SORTS = {
   newest: { createdAt: -1 },
@@ -25,15 +26,22 @@ const canModify = (clip, user) => clip.uploader.equals(user._id) || user.role ==
 exports.createClip = asyncHandler(async (req, res) => {
   if (!req.file) throw httpError(400, 'Video file is required (field name: video)');
   const fileUrl = `/uploads/raw/${req.file.filename}`;
+  const body = req.body || {};
   try {
     const clip = await Clip.create({
-      title: req.body.title,
-      description: req.body.description,
-      game: req.body.game,
+      title: body.title,
+      description: body.description,
+      game: body.game,
       originalFile: fileUrl,
-      status: 'ready', // becomes 'processing' once the transcoding queue exists
+      status: 'processing',
       uploader: req.user._id,
     });
+
+    await transcodeQueue.add('transcode', {
+      clipId: clip._id.toString(),
+      originalFile: fileUrl,
+    });
+
     res.status(201).json({ clip });
   } catch (err) {
     await removeFile(fileUrl); // don't leave orphan files when validation fails
@@ -86,8 +94,9 @@ exports.updateClip = asyncHandler(async (req, res) => {
   if (!clip) throw httpError(404, 'Clip not found');
   if (!canModify(clip, req.user)) throw httpError(403, 'You can only modify your own clips');
 
+  const body = req.body || {};
   ['title', 'description', 'game'].forEach((f) => {
-    if (req.body[f] !== undefined) clip[f] = req.body[f];
+    if (body[f] !== undefined) clip[f] = body[f];
   });
   await clip.save(); // runs schema validation
   res.json({ clip });
