@@ -82,7 +82,7 @@ exports.getMyClips = asyncHandler(async (req, res) => {
 
 // GET /api/clips/:id  (also counts a view)
 exports.getClip = asyncHandler(async (req, res) => {
-  const clip = await Clip.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } }, { new: true })
+  const clip = await Clip.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } }, { returnDocument: 'after' })
     .populate('uploader', 'username avatarUrl');
   if (!clip) throw httpError(404, 'Clip not found');
   res.json({ clip });

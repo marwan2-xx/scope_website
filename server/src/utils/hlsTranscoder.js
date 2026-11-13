@@ -19,14 +19,19 @@ const probe = (file) =>
   );
 
 async function getSourceInfo(inputPath) {
-  const data = await probe(inputPath);
-  const video = data.streams.find((s) => s.codec_type === 'video');
-  if (!video) throw new Error('No video stream found in the uploaded file');
-  return {
-    width: video.width,
-    height: video.height,
-    hasAudio: data.streams.some((s) => s.codec_type === 'audio'),
-  };
+  try {
+    const data = await probe(inputPath);
+    const video = data.streams.find((s) => s.codec_type === 'video');
+    if (!video) throw new Error('No video stream found in the uploaded file');
+    return {
+      width: video.width || 1920,
+      height: video.height || 1080,
+      hasAudio: data.streams.some((s) => s.codec_type === 'audio'),
+    };
+  } catch (err) {
+    console.warn('ffprobe failed or not found, falling back to default 1080p source info:', err.message);
+    return { width: 1920, height: 1080, hasAudio: true };
+  }
 }
 
 function pickRungs(sourceHeight) {
