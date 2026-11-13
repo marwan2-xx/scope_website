@@ -1,8 +1,7 @@
 const { Worker } = require('bullmq');
 const path = require('path');
-const fs = require('fs/promises');
-const ffmpeg = require('fluent-ffmpeg');
 const Clip = require('../models/Clip');
+const { transcodeToHls } = require('../utils/hlsTranscoder');
 
 const connection = {
   host: process.env.REDIS_HOST || 'localhost',
@@ -19,57 +18,21 @@ const transcodeWorker = new Worker(
     clip.status = 'processing';
     await clip.save();
 
-    const mediaDir = path.join(__dirname, '..', '..', 'uploads', 'media', clipId.toString());
-    await fs.mkdir(mediaDir, { recursive: true });
-
-    const inputPath = path.join(__dirname, '..', '..', originalFile.replace(/^\//, ''));
-    const playlistPath = path.join(mediaDir, 'playlist.m3u8');
-    const segmentPattern = path.join(mediaDir, 'segment_%03d.ts');
-
-    const runFFmpeg = (codec) => {
-      return new Promise((resolve, reject) => {
-        const preset = codec === 'libx264' ? 'fast' : 'medium';
-        ffmpeg(inputPath)
-          .outputOptions([
-            `-c:v ${codec}`,
-            '-b:v 2M',
-            `-preset ${preset}`,
-            '-g 48',
-            '-sc_threshold 0',
-            '-hls_time 4',
-            '-hls_list_size 0',
-            `-hls_segment_filename ${segmentPattern}`,
-          ])
-          .output(playlistPath)
-          .on('end', () => resolve())
-          .on('error', (err) => reject(err))
-          .run();
-      });
-    };
+    const serverRoot = path.join(__dirname, '..', '..');
+    const inputPath = path.join(serverRoot, originalFile.replace(/^\//, ''));
+    const outDir = path.join(serverRoot, 'uploads', 'media', clipId.toString());
 
     try {
-      try {
-        console.log(`Trying NVENC (h264_nvenc) transcoding for clip ${clipId}...`);
-        await runFFmpeg('h264_nvenc');
-      } catch (nvencErr) {
-        console.warn('NVENC failed:', nvencErr.message);
-        try {
-          console.log(`Trying QuickSync (h264_qsv) transcoding for clip ${clipId}...`);
-          await runFFmpeg('h264_qsv');
-        } catch (qsvErr) {
-          console.warn('QuickSync failed, falling back to libx264:', qsvErr.message);
-          await runFFmpeg('libx264');
-        }
-      }
-
+      const { codec, renditions } = await transcodeToHls({ inputPath, outDir });
+      console.log(`Clip ${clipId} ready (${codec}): ${renditions.map((r) => r.name).join(', ')}`);
       clip.status = 'ready';
-      clip.hlsMasterPlaylist = `/uploads/media/${clipId}/playlist.m3u8`;
+      clip.hlsMasterPlaylist = `/uploads/media/${clipId}/master.m3u8`;
       clip.errorMessage = '';
       await clip.save();
     } catch (err) {
       console.error(`Transcoding failed for clip ${clipId}:`, err);
       clip.status = 'failed';
-      clip.errorMessage = err.message;
+      clip.errorMessage = String(err.message).slice(0, 500);
       await clip.save();
       throw err;
     }
@@ -82,7 +45,7 @@ transcodeWorker.on('completed', (job) => {
 });
 
 transcodeWorker.on('failed', (job, err) => {
-  console.error(`Job ${job.id} (clip ${job.data.clipId}) failed:`, err.message);
+  console.error(`Job ${job?.id} (clip ${job?.data?.clipId}) failed:`, err.message);
 });
 
 module.exports = transcodeWorker;
