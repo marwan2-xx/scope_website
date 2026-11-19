@@ -14,6 +14,11 @@ export default function Navbar() {
     navigate('/');
   };
 
+  const handleGoLive = () => {
+    const room = prompt('Enter room name to start streaming:');
+    if (room) navigate(`/live/${room.trim()}`);
+  };
+
   return (
     <header className="navbar">
       <div className="container navbar-inner">
@@ -22,6 +27,7 @@ export default function Navbar() {
           {user ? (
             <>
               <NavLink to="/my-clips">My clips</NavLink>
+              <button className="link-btn" onClick={handleGoLive}>Go Live</button>
               <Link to="/upload" className="btn btn-primary btn-sm">Upload clip</Link>
               <span className="nav-user" title={user.email}>{user.username}</span>
               <button className="btn btn-ghost btn-sm" onClick={handleLogout}>Log out</button>

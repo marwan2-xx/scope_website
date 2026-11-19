@@ -23,6 +23,7 @@ exports.getAgoraToken = asyncHandler(async (req, res) => {
       token: 'mock-agora-token-' + Math.random().toString(36).substring(7),
       channelName,
       uid: 12345,
+      appId: appId || 'mock-app-id',
     });
   }
 
@@ -42,5 +43,5 @@ exports.getAgoraToken = asyncHandler(async (req, res) => {
     privilegeExpiredTs
   );
 
-  res.json({ token, channelName, uid });
+  res.json({ token, channelName, uid, appId });
 });
