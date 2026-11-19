@@ -13,7 +13,6 @@ export default function Watch() {
   useEffect(() => {
     let cancelled = false;
     setClip(null); setError('');
-    // Note: this GET counts a view on the server. A StrictMode double-run in dev may count twice.
     api.get(`/clips/${id}`)
       .then((d) => !cancelled && setClip(d.clip))
       .catch((e) => !cancelled && setError(e.status === 404 ? 'This clip does not exist or was deleted.' : e.message));
@@ -21,11 +20,23 @@ export default function Watch() {
   }, [id]);
 
   if (error) return <ErrorBox message={error} />;
-  if (!clip) return <Loading />;
+  if (!clip || clip._id !== id) return <Loading />;
+
+  const recordView = () => {
+    api.post(`/clips/${id}/views`)
+      .then(({ views }) => {
+        setClip((current) => current?._id === id
+          ? { ...current, views: Math.max(current.views, views) }
+          : current);
+      })
+      .catch(() => {
+        // A view-count request should not interrupt playback.
+      });
+  };
 
   return (
     <div className="watch">
-      <VideoPlayer clip={clip} />
+      <VideoPlayer key={clip._id} clip={clip} onFirstPlayback={recordView} />
       <h1 className="watch-title">{clip.title}</h1>
       <p className="muted">
         {clip.uploader?.username} · {clip.views} {clip.views === 1 ? 'view' : 'views'} · {timeAgo(clip.createdAt)}

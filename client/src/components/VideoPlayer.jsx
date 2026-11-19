@@ -4,9 +4,10 @@ import Hls from 'hls.js';
 import { fileUrl } from '../api.js';
 
 // Plays HLS (with a quality picker) when the clip has been transcoded, otherwise the original mp4.
-export default function VideoPlayer({ clip }) {
+export default function VideoPlayer({ clip, onFirstPlayback }) {
   const ref = useRef(null);
   const hlsRef = useRef(null);
+  const playbackStarted = useRef(false);
   const [levels, setLevels] = useState([]);     // heights, in hls.js level order (low -> high)
   const [selected, setSelected] = useState(-1); // -1 = auto
   const [playing, setPlaying] = useState(-1);   // level currently being played
@@ -39,7 +40,11 @@ export default function VideoPlayer({ clip }) {
 
   return (
     <div className="player">
-      <video ref={ref} controls playsInline />
+      <video ref={ref} controls playsInline onPlaying={() => {
+        if (playbackStarted.current) return;
+        playbackStarted.current = true;
+        onFirstPlayback();
+      }} />
       {levels.length > 1 && (
         <label className="quality">
           Quality

@@ -80,12 +80,23 @@ exports.getMyClips = asyncHandler(async (req, res) => {
   res.json({ clips });
 });
 
-// GET /api/clips/:id  (also counts a view)
+// GET /api/clips/:id
 exports.getClip = asyncHandler(async (req, res) => {
-  const clip = await Clip.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } }, { returnDocument: 'after' })
+  const clip = await Clip.findById(req.params.id)
     .populate('uploader', 'username avatarUrl');
   if (!clip) throw httpError(404, 'Clip not found');
   res.json({ clip });
+});
+
+// POST /api/clips/:id/views
+exports.recordView = asyncHandler(async (req, res) => {
+  const clip = await Clip.findByIdAndUpdate(
+    req.params.id,
+    { $inc: { views: 1 } },
+    { returnDocument: 'after' }
+  ).select('views');
+  if (!clip) throw httpError(404, 'Clip not found');
+  res.json({ views: clip.views });
 });
 
 // PATCH /api/clips/:id  (title, description, game)
