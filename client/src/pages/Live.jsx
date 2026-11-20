@@ -279,9 +279,19 @@ export default function Live() {
         <div className={showChat ? 'live-layout' : undefined}>
           {obs ? (
             <div className="form">
+              <div className="live-obs-controls row">
+                {mode === 'obs-live' && <span role="status">Live on Scope</span>}
+                {(mode === 'obs-ready' || mode === 'obs-starting') && (
+                  <button className="btn btn-primary" disabled={mode === 'obs-starting'} onClick={startObs}>
+                    {mode === 'obs-starting' ? 'Checking OBS connection…' : 'Go live'}
+                  </button>
+                )}
+                <button className="btn btn-danger" disabled={mode === 'disconnecting' || mode === 'obs-starting'} onClick={disconnect}>
+                  {mode === 'disconnecting' ? 'Ending stream…' : mode === 'obs-end-error' ? 'Retry ending stream' : 'End stream'}
+                </button>
+              </div>
               <div hidden={mode !== 'obs-live'}>
-                <h2>OBS preview</h2>
-                <div ref={video} className="player live-player" />
+                <div ref={video} className="player live-player" role="region" aria-label="OBS preview" />
                 {preview === 'waiting' && <p role="status">Waiting for OBS video…</p>}
                 {preview === 'failed' && (
                   <button className="btn btn-ghost" onClick={() => {
@@ -291,27 +301,24 @@ export default function Live() {
                   }}>Retry preview</button>
                 )}
               </div>
-              <div className="form live-obs-settings">
-                <h2>Stream from OBS Studio</h2>
-                <p>In OBS, open Settings → Stream, choose Custom, and paste these values. Then click Start Streaming in OBS.</p>
-                <label htmlFor="obs-server">Server</label>
-                <input id="obs-server" readOnly value={obs.server} />
-                <button className="btn btn-ghost" onClick={() => copyObs('Server', obs.server)}>Copy server</button>
-                <label htmlFor="obs-key">Stream key</label>
-                <input id="obs-key" type={showKey ? 'text' : 'password'} readOnly value={obs.streamKey} />
-                <button className="btn btn-ghost" onClick={() => setShowKey(!showKey)}>{showKey ? 'Hide key' : 'Show key'}</button>
-                <button className="btn btn-ghost" onClick={() => copyObs('Stream key', obs.streamKey)}>Copy stream key</button>
-                {copied && <p role="status">{copied} copied.</p>}
-                {(mode === 'obs-ready' || mode === 'obs-starting') && (
-                  <button className="btn btn-primary" disabled={mode === 'obs-starting'} onClick={startObs}>
-                    {mode === 'obs-starting' ? 'Checking OBS connection…' : 'Go live'}
-                  </button>
-                )}
-                <button className="btn btn-ghost" disabled={mode === 'disconnecting' || mode === 'obs-starting'} onClick={disconnect}>
-                  {mode === 'disconnecting' ? 'Ending stream…' : mode === 'obs-end-error' ? 'Retry ending stream' : 'End stream'}
-                </button>
-                {mode === 'obs-live' && <p role="status">Live on Scope</p>}
-              </div>
+              <details className="live-obs-settings" open={mode === 'obs-ready' || mode === 'obs-starting'}>
+                <summary>OBS connection settings</summary>
+                <div className="form">
+                  <p>In OBS, open Settings → Stream, choose Custom, and paste these values. Then click Start Streaming in OBS.</p>
+                  <label htmlFor="obs-server">Server</label>
+                  <input id="obs-server" readOnly value={obs.server} />
+                  <div className="row">
+                    <button className="btn btn-sm btn-ghost" onClick={() => copyObs('Server', obs.server)}>Copy server</button>
+                  </div>
+                  <label htmlFor="obs-key">Stream key</label>
+                  <input id="obs-key" type={showKey ? 'text' : 'password'} readOnly value={obs.streamKey} />
+                  <div className="row">
+                    <button className="btn btn-sm btn-ghost" onClick={() => setShowKey(!showKey)}>{showKey ? 'Hide key' : 'Show key'}</button>
+                    <button className="btn btn-sm btn-ghost" onClick={() => copyObs('Stream key', obs.streamKey)}>Copy stream key</button>
+                  </div>
+                  {copied && <p role="status">{copied} copied.</p>}
+                </div>
+              </details>
             </div>
           ) : (
             <div>

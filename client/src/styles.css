@@ -131,7 +131,7 @@ textarea { resize: vertical; }
 .live-layout {
   --chat-width: clamp(18rem, 19vw, 25rem);
   --live-gap: clamp(.75rem, 1.25vw, 1.5rem);
-  --live-width: min(100%, max(70rem, (100svh - 8rem) * 16 / 9 + var(--chat-width) + var(--live-gap)));
+  --live-width: min(100%, max(58rem, (100svh - 13rem) * 16 / 9 + var(--chat-width) + var(--live-gap)));
   display: grid;
   width: var(--live-width);
   margin-inline: auto;
@@ -142,7 +142,10 @@ textarea { resize: vertical; }
 }
 .live-player { aspect-ratio: 16 / 9; }
 .live-player video { max-height: none; }
-.live-obs-settings { max-width: 38rem; }
+.live-obs-controls { justify-content: space-between; }
+.live-obs-settings { width: min(100%, 38rem); }
+.live-obs-settings summary { cursor: pointer; font-weight: 600; }
+.live-obs-settings .form { gap: .55rem; }
 .live-chat {
   display: flex;
   flex-direction: column;
@@ -168,7 +171,8 @@ textarea { resize: vertical; }
 .live-chat-messages ul { list-style: none; margin: 0; padding: 0; }
 .live-chat-messages li + li { margin-top: .5rem; }
 .live-chat-compose { display: flex; gap: .5rem; }
-.live-chat-compose input { min-width: 0; }
+.live-chat-compose input { flex: 1; width: auto; min-width: 0; }
+.live-chat-compose .btn { flex: none; white-space: nowrap; }
 @media (max-width: 56rem) {
   .live-layout { grid-template-columns: minmax(0, 1fr); }
   .live-chat { height: clamp(22rem, 52svh, 30rem); }
