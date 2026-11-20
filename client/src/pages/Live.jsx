@@ -24,6 +24,7 @@ export default function Live() {
   const [obs, setObs] = useState(null);
   const [showKey, setShowKey] = useState(false);
   const [copied, setCopied] = useState('');
+  const [preview, setPreview] = useState('waiting');
 
   async function refresh() {
     try {
@@ -53,14 +54,21 @@ export default function Live() {
       }
       return;
     }
-    const { default: AgoraRTC } = await import('agora-rtc-sdk-ng');
-    const client = AgoraRTC.createClient({ mode: 'live', codec: session.source === 'obs' ? 'h264' : 'vp8' });
-    session.client = client;
     if (session.host) {
       const { stream } = await api.post('/streams', { title: streamTitle });
       session.streamId = stream._id;
     }
-    const role = session.host ? 'publisher' : 'subscriber';
+    await connectRtc(session);
+  }
+
+  async function connectRtc(session) {
+    const { default: AgoraRTC } = await import('agora-rtc-sdk-ng');
+    if (active.current !== session) return;
+    const obsPreview = session.host && session.source === 'obs';
+    const publisher = session.host && !obsPreview;
+    const client = AgoraRTC.createClient({ mode: 'live', codec: session.source === 'obs' ? 'h264' : 'vp8' });
+    session.client = client;
+    const role = publisher ? 'publisher' : 'subscriber';
     const getToken = () => api.get(`/streams/${session.streamId}/token?role=${role}`);
     const { appId, channelName, token } = await getToken();
     if (active.current !== session) return;
@@ -73,26 +81,39 @@ export default function Live() {
         if (active.current === session) setError(err.message);
       }
     });
-    if (!session.host) {
+    if (!publisher) {
       client.on('user-published', async (user, mediaType) => {
+        if (obsPreview && mediaType !== 'video') return;
         try {
           await client.subscribe(user, mediaType);
           if (active.current !== session) return;
-          if (mediaType === 'video' && video.current) user.videoTrack?.play(video.current);
+          if (mediaType === 'video' && video.current && user.videoTrack) {
+            user.videoTrack.play(video.current);
+            if (obsPreview) setPreview('playing');
+          }
           if (mediaType === 'audio') setRemoteAudio(user.audioTrack ?? null);
         } catch (err) {
           if (active.current === session) setError(err.message);
         }
       });
-      client.on('user-left', () => {
-        if (active.current === session) void disconnect();
-      });
+      if (obsPreview) {
+        client.on('user-unpublished', (user, mediaType) => {
+          if (active.current === session && mediaType === 'video') setPreview('waiting');
+        });
+        client.on('user-left', () => {
+          if (active.current === session) setPreview('waiting');
+        });
+      } else {
+        client.on('user-left', () => {
+          if (active.current === session) void disconnect();
+        });
+      }
     }
-    await client.setClientRole(session.host ? 'host' : 'audience');
+    await client.setClientRole(publisher ? 'host' : 'audience');
     await client.join(appId, channelName, token, null);
     if (active.current !== session) return;
 
-    if (session.host) {
+    if (publisher) {
       session.tracks = await AgoraRTC.createMicrophoneAndCameraTracks();
       if (active.current !== session) return;
       await client.publish(session.tracks);
@@ -100,7 +121,7 @@ export default function Live() {
       session.tracks[1].play(video.current);
       await api.post(`/streams/${session.streamId}/start`);
     }
-    if (active.current === session) setMode(session.host ? 'host' : 'viewer');
+    if (active.current === session && !obsPreview) setMode(session.host ? 'host' : 'viewer');
   }
 
   function join(host, streamId, streamSource) {
@@ -124,14 +145,31 @@ export default function Live() {
     const session = active.current;
     setError('');
     setMode('obs-starting');
+    // Only connect the preview after the server has marked the broadcast live.
     session.ready = api.post(`/streams/${session.streamId}/start`).then(() => {
-      if (active.current === session) setMode('obs-live');
+      if (active.current !== session) return;
+      setMode('obs-live');
+      return connectObsPreview(session);
     }).catch((err) => {
       if (active.current !== session) return;
       setError(err.message);
       setMode('obs-ready');
     });
     await session.ready;
+  }
+
+  async function connectObsPreview(session) {
+    setPreview('waiting');
+    try {
+      await connectRtc(session);
+    } catch (err) {
+      await session.client?.leave().catch(() => {});
+      session.client = null;
+      if (active.current === session) {
+        setError(err.message);
+        setPreview('failed');
+      }
+    }
   }
 
   async function copyObs(label, value) {
@@ -152,8 +190,10 @@ export default function Live() {
     setRemoteAudio(null);
     await session.ready;
     try {
-      if (obsHost) await api.post(`/streams/${session.streamId}/end`);
-      else await closeSession(session);
+      if (obsHost) {
+        await api.post(`/streams/${session.streamId}/end`);
+        await session.client?.leave().catch(() => {});
+      } else await closeSession(session);
     } catch (err) {
       setError(err.message);
       setMode('obs-end-error');
@@ -210,6 +250,18 @@ export default function Live() {
         <div className={showChat ? 'live-layout' : undefined}>
           {obs ? (
             <div className="form">
+              <div hidden={mode !== 'obs-live'}>
+                <h2>OBS preview</h2>
+                <div ref={video} className="player" style={{ aspectRatio: '16 / 9' }} />
+                {preview === 'waiting' && <p role="status">Waiting for OBS video…</p>}
+                {preview === 'failed' && (
+                  <button className="btn btn-ghost" onClick={() => {
+                    const session = active.current;
+                    setError('');
+                    session.ready = connectObsPreview(session);
+                  }}>Retry preview</button>
+                )}
+              </div>
               <h2>Stream from OBS Studio</h2>
               <p>In OBS, open Settings → Stream, choose Custom, and paste these values. Then click Start Streaming in OBS.</p>
               <label htmlFor="obs-server">Server</label>
