@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 
 const REACTIONS = [
@@ -14,7 +14,14 @@ export default function LiveActivity({ streamId }) {
   const [pending, setPending] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [sendError, setSendError] = useState('');
+  const messages = useRef(null);
+  const followLatest = useRef(true);
+  const latestId = activity.comments.at(-1)?._id;
   const path = `/streams/${streamId}`;
+
+  useLayoutEffect(() => {
+    if (followLatest.current) messages.current.scrollTop = messages.current.scrollHeight;
+  }, [latestId]);
 
   useEffect(() => {
     let stopped = false;
@@ -52,33 +59,34 @@ export default function LiveActivity({ streamId }) {
   }
 
   return (
-    <section>
+    <section className="live-chat" aria-label="Live chat">
       <h2>Live chat</h2>
       {(loadError || sendError) && <p role="alert">{sendError || loadError}</p>}
-      <div role="group" aria-label="Live reactions">
+      <div className="live-chat-reactions" role="group" aria-label="Live reactions">
         {REACTIONS.map(({ type, label }) => (
-          <button key={type} className="btn btn-ghost" disabled={pending}
+          <button key={type} className="btn btn-sm btn-ghost" disabled={pending}
             onClick={() => send('reactions', { type })}>
             {label} {activity.reactionCounts[type] ?? 0}
           </button>
         ))}
       </div>
-      {activity.comments.length > 0 && (
-        <ul aria-label="Recent live comments">
+      <div className="live-chat-messages" ref={messages} role="log" aria-label="Chat messages" tabIndex={0}
+        onScroll={({ currentTarget }) => {
+          followLatest.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 24;
+        }}>
+        {activity.comments.length === 0 && <p className="muted small">No messages yet.</p>}
+        <ul>
           {activity.comments.map((comment) => (
             <li key={comment._id}><strong>{comment.author?.username || 'Deleted user'}</strong> {comment.text}</li>
           ))}
         </ul>
-      )}
-      <form className="form" onSubmit={(event) => {
+      </div>
+      <form className="live-chat-compose" onSubmit={(event) => {
         event.preventDefault();
         if (text.trim() && !pending) void send('comments', { text: text.trim() });
       }}>
-        <label>
-          Comment
-          <input value={text} onChange={(event) => setText(event.target.value)}
-            maxLength={500} required disabled={pending} />
-        </label>
+        <input aria-label="Chat message" placeholder="Send a message" value={text} onChange={(event) => setText(event.target.value)}
+          maxLength={500} required disabled={pending} />
         <button className="btn btn-primary" disabled={pending || !text.trim()}>Send</button>
       </form>
     </section>
