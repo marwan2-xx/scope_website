@@ -20,6 +20,10 @@ export default function Live() {
   const [mode, setMode] = useState('idle');
   const [error, setError] = useState('');
   const [remoteAudio, setRemoteAudio] = useState(null);
+  const [source, setSource] = useState('camera');
+  const [obs, setObs] = useState(null);
+  const [showKey, setShowKey] = useState(false);
+  const [copied, setCopied] = useState('');
 
   async function refresh() {
     try {
@@ -40,8 +44,17 @@ export default function Live() {
   }, []);
 
   async function connect(session, streamTitle) {
+    if (session.host && session.source === 'obs') {
+      const { stream, obs: credentials } = await api.post('/streams', { title: streamTitle, source: 'obs' });
+      session.streamId = stream._id;
+      if (active.current === session) {
+        setObs(credentials);
+        setMode('obs-ready');
+      }
+      return;
+    }
     const { default: AgoraRTC } = await import('agora-rtc-sdk-ng');
-    const client = AgoraRTC.createClient({ mode: 'live', codec: 'vp8' });
+    const client = AgoraRTC.createClient({ mode: 'live', codec: session.source === 'obs' ? 'h264' : 'vp8' });
     session.client = client;
     if (session.host) {
       const { stream } = await api.post('/streams', { title: streamTitle });
@@ -90,11 +103,11 @@ export default function Live() {
     if (active.current === session) setMode(session.host ? 'host' : 'viewer');
   }
 
-  function join(host, streamId) {
+  function join(host, streamId, streamSource) {
     if (active.current) return;
     setError('');
     setMode('connecting');
-    const session = { host, streamId, client: null, tracks: [] };
+    const session = { host, streamId, source: streamSource, client: null, tracks: [] };
     active.current = session;
     session.ready = connect(session, title.trim()).catch(async (err) => {
       if (active.current !== session) return;
@@ -107,14 +120,50 @@ export default function Live() {
     });
   }
 
+  async function startObs() {
+    const session = active.current;
+    setError('');
+    setMode('obs-starting');
+    session.ready = api.post(`/streams/${session.streamId}/start`).then(() => {
+      if (active.current === session) setMode('obs-live');
+    }).catch((err) => {
+      if (active.current !== session) return;
+      setError(err.message);
+      setMode('obs-ready');
+    });
+    await session.ready;
+  }
+
+  async function copyObs(label, value) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(label);
+    } catch {
+      setError('Clipboard unavailable. Select the field and copy it manually.');
+    }
+  }
+
   async function disconnect() {
     const session = active.current;
     if (!session) return;
-    active.current = null;
+    const obsHost = session.host && session.source === 'obs';
+    if (!obsHost) active.current = null;
     setMode('disconnecting');
     setRemoteAudio(null);
     await session.ready;
-    await closeSession(session);
+    try {
+      if (obsHost) await api.post(`/streams/${session.streamId}/end`);
+      else await closeSession(session);
+    } catch (err) {
+      setError(err.message);
+      setMode('obs-end-error');
+      return;
+    }
+    active.current = null;
+    setObs(null);
+    setShowKey(false);
+    setCopied('');
+    setError('');
     setMode('idle');
     void refresh();
   }
@@ -127,12 +176,19 @@ export default function Live() {
         <>
           <form className="form" onSubmit={(event) => {
             event.preventDefault();
-            if (title.trim()) join(true);
+            if (title.trim()) join(true, undefined, source);
           }}>
             <label htmlFor="stream-title">Stream title</label>
             <input id="stream-title" required maxLength={100} value={title}
               onChange={(event) => setTitle(event.target.value)} />
-            <button className="btn btn-primary" disabled={!title.trim()}>Go live</button>
+            <label htmlFor="stream-source">Broadcast source</label>
+            <select id="stream-source" value={source} onChange={(event) => setSource(event.target.value)}>
+              <option value="camera">Camera and microphone</option>
+              <option value="obs">OBS Studio</option>
+            </select>
+            <button className="btn btn-primary" disabled={!title.trim()}>
+              {source === 'obs' ? 'Get OBS stream key' : 'Go live'}
+            </button>
           </form>
           <h2>Watch live</h2>
           <button className="btn btn-ghost" onClick={refresh}>Refresh streams</button>
@@ -140,7 +196,7 @@ export default function Live() {
           <ul>
             {streams.map((stream) => (
               <li key={stream._id}>
-                <button className="btn btn-ghost" onClick={() => join(false, stream._id)}>
+                <button className="btn btn-ghost" onClick={() => join(false, stream._id, stream.source)}>
                   Watch {stream.title}
                 </button>
                 {stream.streamerId?.username && <span> by {stream.streamerId.username}</span>}
@@ -148,10 +204,39 @@ export default function Live() {
             ))}
           </ul>
         </>
+      ) : obs ? (
+        <div className="form">
+          <h2>Stream from OBS Studio</h2>
+          <p>In OBS, open Settings → Stream, choose Custom, and paste these values. Then click Start Streaming in OBS.</p>
+          <label htmlFor="obs-server">Server</label>
+          <input id="obs-server" readOnly value={obs.server} />
+          <button className="btn btn-ghost" onClick={() => copyObs('Server', obs.server)}>Copy server</button>
+          <label htmlFor="obs-key">Stream key</label>
+          <input id="obs-key" type={showKey ? 'text' : 'password'} readOnly value={obs.streamKey} />
+          <button className="btn btn-ghost" onClick={() => setShowKey(!showKey)}>{showKey ? 'Hide key' : 'Show key'}</button>
+          <button className="btn btn-ghost" onClick={() => copyObs('Stream key', obs.streamKey)}>Copy stream key</button>
+          {copied && <p role="status">{copied} copied.</p>}
+          {(mode === 'obs-ready' || mode === 'obs-starting') && (
+            <button className="btn btn-primary" disabled={mode === 'obs-starting'} onClick={startObs}>
+              {mode === 'obs-starting' ? 'Checking OBS connection…' : 'Go live'}
+            </button>
+          )}
+          <button className="btn btn-ghost" disabled={mode === 'disconnecting' || mode === 'obs-starting'} onClick={disconnect}>
+            {mode === 'disconnecting' ? 'Ending stream…' : mode === 'obs-end-error' ? 'Retry ending stream' : 'End stream'}
+          </button>
+          {mode === 'obs-live' && (
+            <>
+              <p role="status">Live on Scope</p>
+              <LiveActivity key={active.current.streamId} streamId={active.current.streamId} />
+            </>
+          )}
+        </div>
       ) : (
         <>
           <div ref={video} className="player" style={{ aspectRatio: '16 / 9' }} />
-          {mode === 'connecting' && <p role="status">Connecting to Agora…</p>}
+          {mode === 'connecting' && <p role="status">
+            {active.current?.host && active.current.source === 'obs' ? 'Creating OBS stream key…' : 'Connecting to Agora…'}
+          </p>}
           {mode === 'disconnecting' && <p role="status">Disconnecting…</p>}
           {mode === 'viewer' && remoteAudio && (
             <button className="btn btn-ghost" onClick={() => remoteAudio.play()}>
