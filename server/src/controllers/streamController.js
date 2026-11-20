@@ -1,46 +1,65 @@
+const { randomUUID } = require('node:crypto');
+const { RtcTokenBuilder, RtcRole } = require('agora-token');
+const Stream = require('../models/Stream');
 const asyncHandler = require('../utils/asyncHandler');
 const httpError = require('../utils/httpError');
 
-let RtcTokenBuilder, RtcRole;
-try {
-  const agora = require('agora-token');
-  RtcTokenBuilder = agora.RtcTokenBuilder;
-  RtcRole = agora.RtcRole;
-} catch (e) {
-  // agor-token optional or not installed yet
-}
+exports.listStreams = asyncHandler(async (req, res) => {
+  const streams = await Stream.find({ status: 'live' })
+    .sort({ startedAt: -1 })
+    .limit(50)
+    .populate('streamerId', 'username');
+  res.json({ streams });
+});
 
-// GET /api/streams/token?channelName=...&role=publisher|subscriber
+exports.createStream = asyncHandler(async (req, res) => {
+  const stream = await Stream.create({
+    title: req.body?.title,
+    streamerId: req.user._id,
+    agoraChannelName: randomUUID(),
+  });
+  res.status(201).json({ stream });
+});
+
 exports.getAgoraToken = asyncHandler(async (req, res) => {
-  const { channelName } = req.query;
-  if (!channelName) throw httpError(400, 'Channel name is required');
+  const stream = await Stream.findById(req.params.id);
+  if (!stream || stream.status === 'ended') throw httpError(404, 'Stream is unavailable');
+
+  const publisher = req.query.role === 'publisher';
+  if (publisher && !stream.streamerId.equals(req.user._id)) {
+    throw httpError(403, 'Only the stream owner can broadcast');
+  }
+  if (!publisher && stream.status !== 'live') throw httpError(409, 'Stream is not live yet');
 
   const appId = process.env.AGORA_APP_ID;
-  const appCertificate = process.env.AGORA_APP_CERTIFICATE;
-
-  if (!appId || !appCertificate || !RtcTokenBuilder) {
-    return res.json({
-      token: 'mock-agora-token-' + Math.random().toString(36).substring(7),
-      channelName,
-      uid: 12345,
-    });
+  const certificate = process.env.AGORA_APP_CERTIFICATE;
+  if (![appId, certificate].every((value) => /^[a-f0-9]{32}$/i.test(value || ''))) {
+    throw httpError(503, 'Agora credentials are missing or invalid');
   }
 
-  const uid = req.user ? parseInt(req.user._id.toString().slice(-8), 16) % 100000 : 0;
-  const role = req.query.role === 'publisher' ? RtcRole.PUBLISHER : RtcRole.SUBSCRIBER;
-  const expirationTimeInSeconds = 3600;
-  const currentTimestamp = Math.floor(Date.now() / 1000);
-  const privilegeExpiredTs = currentTimestamp + expirationTimeInSeconds;
+  const channelName = stream.agoraChannelName;
+  // UID 0 leaves the token unbound to a specific UID. Agora allocates one on join.
+  const uid = 0;
+  const role = publisher ? RtcRole.PUBLISHER : RtcRole.SUBSCRIBER;
+  const duration = 3600;
+  const token = RtcTokenBuilder.buildTokenWithUid(appId, certificate, channelName, uid, role, duration, duration);
+  res.set('Cache-Control', 'no-store').json({ appId, channelName, uid, token });
+});
 
-  const token = RtcTokenBuilder.buildTokenWithUid(
-    appId,
-    appCertificate,
-    channelName,
-    uid,
-    role,
-    privilegeExpiredTs,
-    privilegeExpiredTs
+exports.startStream = asyncHandler(async (req, res) => {
+  const stream = await Stream.findOneAndUpdate(
+    { _id: req.params.id, streamerId: req.user._id, status: 'created' },
+    { $set: { status: 'live', startedAt: new Date() } },
+    { returnDocument: 'after' }
   );
+  if (!stream) throw httpError(404, 'Stream is unavailable to start');
+  res.json({ stream });
+});
 
-  res.json({ token, channelName, uid });
+exports.endStream = asyncHandler(async (req, res) => {
+  await Stream.updateOne(
+    { _id: req.params.id, streamerId: req.user._id, status: { $in: ['created', 'live'] } },
+    { $set: { status: 'ended', endedAt: new Date() } }
+  );
+  res.status(204).end();
 });
