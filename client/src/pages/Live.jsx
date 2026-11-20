@@ -6,7 +6,7 @@ async function closeSession(session) {
   for (const track of session.tracks) track.close();
   await Promise.allSettled([
     session.client?.leave(),
-    session.host && session.streamId
+    session.host && session.source !== 'obs' && session.streamId
       ? api.post(`/streams/${session.streamId}/end`)
       : undefined,
   ]);
@@ -16,6 +16,7 @@ export default function Live() {
   const active = useRef(null);
   const video = useRef(null);
   const [streams, setStreams] = useState([]);
+  const [ownObsStreams, setOwnObsStreams] = useState([]);
   const [title, setTitle] = useState('');
   const [mode, setMode] = useState('idle');
   const [error, setError] = useState('');
@@ -27,11 +28,24 @@ export default function Live() {
   const [preview, setPreview] = useState('waiting');
 
   async function refresh() {
-    try {
-      const data = await api.get('/streams');
-      setStreams(data.streams);
-    } catch (err) {
-      setError(err.message);
+    await Promise.all([
+      api.get('/streams').then((data) => setStreams(data.streams)),
+      api.get('/streams/mine/obs').then((data) => setOwnObsStreams(data.streams)),
+    ]).catch((err) => setError(err.message));
+  }
+
+  function manageObsStream(stream) {
+    if (active.current) return;
+    const session = { host: true, source: 'obs', streamId: stream._id, client: null, tracks: [] };
+    active.current = session;
+    setError('');
+    setObs(stream.obs);
+    if (stream.status === 'live') {
+      setMode('obs-live');
+      session.ready = connectObsPreview(session);
+    } else {
+      setMode(stream.status === 'created' ? 'obs-ready' : 'obs-end-error');
+      session.ready = Promise.resolve();
     }
   }
 
@@ -216,6 +230,21 @@ export default function Live() {
       {error && <p role="alert">{error}</p>}
       {mode === 'idle' ? (
         <>
+          {ownObsStreams.length > 0 && (
+            <>
+              <h2>Your OBS broadcasts</h2>
+              <ul>
+                {ownObsStreams.map((stream) => (
+                  <li key={stream._id}>
+                    <button className="btn btn-ghost" onClick={() => manageObsStream(stream)}>
+                      Manage {stream.title}
+                    </button>
+                    {stream.status === 'live' && <span> Live</span>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           <form className="form" onSubmit={(event) => {
             event.preventDefault();
             if (title.trim()) join(true, undefined, source);

@@ -21,6 +21,23 @@ exports.listStreams = asyncHandler(async (req, res) => {
   res.json({ streams });
 });
 
+exports.listOwnObsStreams = asyncHandler(async (req, res) => {
+  const streams = await Stream.find({
+    streamerId: req.user._id,
+    source: 'obs',
+    ingressKey: { $exists: true },
+  }).select('+ingressRegion +ingressKey').sort({ createdAt: -1 });
+
+  res.set('Cache-Control', 'no-store').json({
+    streams: streams.map((stream) => ({
+      _id: stream._id,
+      title: stream.title,
+      status: stream.status,
+      obs: { server: agoraIngress(stream.ingressRegion).server, streamKey: stream.ingressKey },
+    })),
+  });
+});
+
 exports.createStream = asyncHandler(async (req, res) => {
   const stream = new Stream({
     title: req.body?.title,
