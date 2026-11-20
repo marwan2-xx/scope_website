@@ -281,7 +281,7 @@ export default function Live() {
             <div className="form">
               <div hidden={mode !== 'obs-live'}>
                 <h2>OBS preview</h2>
-                <div ref={video} className="player" style={{ aspectRatio: '16 / 9' }} />
+                <div ref={video} className="player live-player" />
                 {preview === 'waiting' && <p role="status">Waiting for OBS video…</p>}
                 {preview === 'failed' && (
                   <button className="btn btn-ghost" onClick={() => {
@@ -291,29 +291,31 @@ export default function Live() {
                   }}>Retry preview</button>
                 )}
               </div>
-              <h2>Stream from OBS Studio</h2>
-              <p>In OBS, open Settings → Stream, choose Custom, and paste these values. Then click Start Streaming in OBS.</p>
-              <label htmlFor="obs-server">Server</label>
-              <input id="obs-server" readOnly value={obs.server} />
-              <button className="btn btn-ghost" onClick={() => copyObs('Server', obs.server)}>Copy server</button>
-              <label htmlFor="obs-key">Stream key</label>
-              <input id="obs-key" type={showKey ? 'text' : 'password'} readOnly value={obs.streamKey} />
-              <button className="btn btn-ghost" onClick={() => setShowKey(!showKey)}>{showKey ? 'Hide key' : 'Show key'}</button>
-              <button className="btn btn-ghost" onClick={() => copyObs('Stream key', obs.streamKey)}>Copy stream key</button>
-              {copied && <p role="status">{copied} copied.</p>}
-              {(mode === 'obs-ready' || mode === 'obs-starting') && (
-                <button className="btn btn-primary" disabled={mode === 'obs-starting'} onClick={startObs}>
-                  {mode === 'obs-starting' ? 'Checking OBS connection…' : 'Go live'}
+              <div className="form live-obs-settings">
+                <h2>Stream from OBS Studio</h2>
+                <p>In OBS, open Settings → Stream, choose Custom, and paste these values. Then click Start Streaming in OBS.</p>
+                <label htmlFor="obs-server">Server</label>
+                <input id="obs-server" readOnly value={obs.server} />
+                <button className="btn btn-ghost" onClick={() => copyObs('Server', obs.server)}>Copy server</button>
+                <label htmlFor="obs-key">Stream key</label>
+                <input id="obs-key" type={showKey ? 'text' : 'password'} readOnly value={obs.streamKey} />
+                <button className="btn btn-ghost" onClick={() => setShowKey(!showKey)}>{showKey ? 'Hide key' : 'Show key'}</button>
+                <button className="btn btn-ghost" onClick={() => copyObs('Stream key', obs.streamKey)}>Copy stream key</button>
+                {copied && <p role="status">{copied} copied.</p>}
+                {(mode === 'obs-ready' || mode === 'obs-starting') && (
+                  <button className="btn btn-primary" disabled={mode === 'obs-starting'} onClick={startObs}>
+                    {mode === 'obs-starting' ? 'Checking OBS connection…' : 'Go live'}
+                  </button>
+                )}
+                <button className="btn btn-ghost" disabled={mode === 'disconnecting' || mode === 'obs-starting'} onClick={disconnect}>
+                  {mode === 'disconnecting' ? 'Ending stream…' : mode === 'obs-end-error' ? 'Retry ending stream' : 'End stream'}
                 </button>
-              )}
-              <button className="btn btn-ghost" disabled={mode === 'disconnecting' || mode === 'obs-starting'} onClick={disconnect}>
-                {mode === 'disconnecting' ? 'Ending stream…' : mode === 'obs-end-error' ? 'Retry ending stream' : 'End stream'}
-              </button>
-              {mode === 'obs-live' && <p role="status">Live on Scope</p>}
+                {mode === 'obs-live' && <p role="status">Live on Scope</p>}
+              </div>
             </div>
           ) : (
             <div>
-              <div ref={video} className="player" style={{ aspectRatio: '16 / 9' }} />
+              <div ref={video} className="player live-player" />
               {mode === 'connecting' && <p role="status">
                 {active.current?.host && active.current.source === 'obs' ? 'Creating OBS stream key…' : 'Connecting to Agora…'}
               </p>}
