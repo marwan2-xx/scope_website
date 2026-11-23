@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { listStreams, listOwnObsStreams, createStream, getAgoraToken, startStream, endStream } = require('../controllers/streamController');
+const { listStreams, listOwnObsStreams, createStream, getAgoraToken, getObsPlayback, startStream, endStream } = require('../controllers/streamController');
 const { protect } = require('../middleware/auth');
 const { getActivity, addComment, addReaction } = require('../controllers/liveActivityController');
 
@@ -9,6 +9,7 @@ router.get('/', listStreams);
 router.get('/mine/obs', listOwnObsStreams);
 router.post('/', createStream);
 router.get('/:id/token', getAgoraToken);
+router.get('/:id/playback', getObsPlayback);
 router.post('/:id/start', startStream);
 router.post('/:id/end', endStream);
 router.get('/:id/activity', getActivity);

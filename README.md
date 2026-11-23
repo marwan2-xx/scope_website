@@ -2,9 +2,9 @@
 
 ## OBS streaming
 
-Enable [Agora Media Gateway](https://docs.agora.io/en/realtime-media/rtmp-gateway/quickstart) for the RTC project used by Scope. In `server/.env`, set `AGORA_CUSTOMER_ID` and `AGORA_CUSTOMER_SECRET` to the Agora REST API credentials and set `AGORA_INGRESS_REGION` to the OBS ingest region (`na`, `eu`, `ap`, or `cn`). Restart the backend after updating the environment.
+Run the Scope backend on the same machine as OBS. Install FFmpeg and put it on your PATH, or set `FFMPEG_PATH` in `server/.env` to the executable. The backend listens for OBS on `rtmp://localhost:1935/live` and serves HLS through the normal Scope API host. The camera and microphone option uses `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE` for Agora RTC.
 
-1. On Scope's Live page, choose **OBS Studio** and select **Get OBS stream key**.
+1. On Scope's Live page, choose **OBS Studio** and select **Get OBS stream key**. Create a new key if you previously used Agora Media Gateway.
 2. In OBS, open **Settings → Stream**, select **Custom**, and paste the server and stream key from Scope. Leave **Use authentication** unchecked.
-3. Use H.264 video and AAC audio. For web playback, Agora recommends the baseline video profile and a two-second keyframe interval.
-4. Select **Start Streaming** in OBS, then **Go live** in Scope. Use **End stream** in Scope to remove the broadcast and revoke its key, and stop streaming in OBS.
+3. Use H.264 video, AAC audio, and a two-second keyframe interval.
+4. Select **Start Streaming** in OBS, give the HLS playlist a few seconds to build, then select **Go live** in Scope. **End stream** removes the broadcast, revokes its key, and closes its OBS connection.

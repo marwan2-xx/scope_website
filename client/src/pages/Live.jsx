@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { api } from '../api.js';
+import Hls from 'hls.js';
+import { api, fileUrl } from '../api.js';
 import LiveActivity from '../components/LiveActivity.jsx';
 
 async function closeSession(session) {
+  session.stopPlayback?.();
   for (const track of session.tracks) track.close();
   await Promise.allSettled([
     session.client?.leave(),
@@ -72,15 +74,19 @@ export default function Live() {
       const { stream } = await api.post('/streams', { title: streamTitle });
       session.streamId = stream._id;
     }
-    await connectRtc(session);
+    if (session.source === 'obs') {
+      await connectObsPlayback(session);
+      if (active.current === session) setMode('viewer');
+    } else {
+      await connectRtc(session);
+    }
   }
 
   async function connectRtc(session) {
     const { default: AgoraRTC } = await import('agora-rtc-sdk-ng');
     if (active.current !== session) return;
-    const obsPreview = session.host && session.source === 'obs';
-    const publisher = session.host && !obsPreview;
-    const client = AgoraRTC.createClient({ mode: 'live', codec: session.source === 'obs' ? 'h264' : 'vp8' });
+    const publisher = session.host;
+    const client = AgoraRTC.createClient({ mode: 'live', codec: 'vp8' });
     session.client = client;
     const role = publisher ? 'publisher' : 'subscriber';
     const getToken = () => api.get(`/streams/${session.streamId}/token?role=${role}`);
@@ -97,31 +103,20 @@ export default function Live() {
     });
     if (!publisher) {
       client.on('user-published', async (user, mediaType) => {
-        if (obsPreview && mediaType !== 'video') return;
         try {
           await client.subscribe(user, mediaType);
           if (active.current !== session) return;
           if (mediaType === 'video' && video.current && user.videoTrack) {
             user.videoTrack.play(video.current);
-            if (obsPreview) setPreview('playing');
           }
           if (mediaType === 'audio') setRemoteAudio(user.audioTrack ?? null);
         } catch (err) {
           if (active.current === session) setError(err.message);
         }
       });
-      if (obsPreview) {
-        client.on('user-unpublished', (user, mediaType) => {
-          if (active.current === session && mediaType === 'video') setPreview('waiting');
-        });
-        client.on('user-left', () => {
-          if (active.current === session) setPreview('waiting');
-        });
-      } else {
-        client.on('user-left', () => {
-          if (active.current === session) void disconnect();
-        });
-      }
+      client.on('user-left', () => {
+        if (active.current === session) void disconnect();
+      });
     }
     await client.setClientRole(publisher ? 'host' : 'audience');
     await client.join(appId, channelName, token, null);
@@ -135,7 +130,69 @@ export default function Live() {
       session.tracks[1].play(video.current);
       await api.post(`/streams/${session.streamId}/start`);
     }
-    if (active.current === session && !obsPreview) setMode(session.host ? 'host' : 'viewer');
+    if (active.current === session) setMode(session.host ? 'host' : 'viewer');
+  }
+
+  async function connectObsPlayback(session) {
+    const { url } = await api.get(`/streams/${session.streamId}/playback`);
+    if (active.current !== session) return;
+    session.stopPlayback?.();
+
+    const media = document.createElement('video');
+    media.autoplay = true;
+    media.muted = true;
+    media.playsInline = true;
+    let hls;
+    let stopped = false;
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      hls?.destroy();
+      media.pause();
+      media.removeAttribute('src');
+      media.load();
+      media.remove();
+    };
+    const unavailable = () => {
+      if (stopped || active.current !== session || session.ending) return;
+      stop();
+      if (session.host) {
+        setError('OBS playback stopped. Check OBS and retry the preview.');
+        setPreview('failed');
+      } else {
+        void disconnect();
+      }
+    };
+
+    if (Hls.isSupported()) {
+      hls = new Hls();
+      hls.on(Hls.Events.ERROR, (_, data) => {
+        if (data.fatal) unavailable();
+      });
+    } else if (!media.canPlayType('application/vnd.apple.mpegurl')) {
+      throw new Error('This browser does not support live HLS playback.');
+    }
+
+    session.stopPlayback = stop;
+    media.addEventListener('error', unavailable);
+    media.addEventListener('ended', unavailable);
+    media.addEventListener('playing', () => {
+      if (stopped || active.current !== session) return;
+      if (session.host) setPreview('playing');
+    });
+    video.current.appendChild(media);
+    if (hls) {
+      hls.attachMedia(media);
+      hls.loadSource(fileUrl(url));
+    } else {
+      media.src = fileUrl(url);
+    }
+    if (!session.host) {
+      setRemoteAudio({ play: () => {
+        media.muted = false;
+        void media.play().catch(() => {});
+      } });
+    }
   }
 
   function join(host, streamId, streamSource) {
@@ -159,7 +216,6 @@ export default function Live() {
     const session = active.current;
     setError('');
     setMode('obs-starting');
-    // Only connect the preview after the server has marked the broadcast live.
     session.ready = api.post(`/streams/${session.streamId}/start`).then(() => {
       if (active.current !== session) return;
       setMode('obs-live');
@@ -175,10 +231,9 @@ export default function Live() {
   async function connectObsPreview(session) {
     setPreview('waiting');
     try {
-      await connectRtc(session);
+      await connectObsPlayback(session);
     } catch (err) {
-      await session.client?.leave().catch(() => {});
-      session.client = null;
+      session.stopPlayback?.();
       if (active.current === session) {
         setError(err.message);
         setPreview('failed');
@@ -197,7 +252,8 @@ export default function Live() {
 
   async function disconnect() {
     const session = active.current;
-    if (!session) return;
+    if (!session || session.ending) return;
+    session.ending = true;
     const obsHost = session.host && session.source === 'obs';
     if (!obsHost) active.current = null;
     setMode('disconnecting');
@@ -206,9 +262,10 @@ export default function Live() {
     try {
       if (obsHost) {
         await api.post(`/streams/${session.streamId}/end`);
-        await session.client?.leave().catch(() => {});
+        session.stopPlayback?.();
       } else await closeSession(session);
     } catch (err) {
+      session.ending = false;
       setError(err.message);
       setMode('obs-end-error');
       return;
@@ -324,7 +381,7 @@ export default function Live() {
             <div>
               <div ref={video} className="player live-player" />
               {mode === 'connecting' && <p role="status">
-                {active.current?.host && active.current.source === 'obs' ? 'Creating OBS stream key…' : 'Connecting to Agora…'}
+                {active.current?.host && active.current.source === 'obs' ? 'Creating OBS stream key…' : 'Connecting to stream…'}
               </p>}
               {mode === 'disconnecting' && <p role="status">Disconnecting…</p>}
               {mode === 'viewer' && remoteAudio && (
