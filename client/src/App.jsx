@@ -6,6 +6,7 @@ import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import Watch from './pages/Watch.jsx';
 import Upload from './pages/Upload.jsx';
+import EditClip from './pages/EditClip.jsx';
 import MyClips from './pages/MyClips.jsx';
 import Live from './pages/Live.jsx';
 import NotFound from './pages/NotFound.jsx';
@@ -20,6 +21,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/clips/:id" element={<Watch />} />
+          <Route path="/clips/:id/edit" element={<ProtectedRoute><EditClip /></ProtectedRoute>} />
           <Route path="/live" element={<ProtectedRoute><Live /></ProtectedRoute>} />
           <Route path="/upload" element={<ProtectedRoute><Upload /></ProtectedRoute>} />
           <Route path="/my-clips" element={<ProtectedRoute><MyClips /></ProtectedRoute>} />

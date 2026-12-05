@@ -1,10 +1,12 @@
 const fs = require('fs/promises');
 const path = require('path');
+const { randomUUID } = require('node:crypto');
 const Clip = require('../models/Clip');
 const Comment = require('../models/Comment');
 const httpError = require('../utils/httpError');
 const asyncHandler = require('../utils/asyncHandler');
 const transcodeQueue = require('../queues/transcodeQueue');
+const { readSource, normalizeEdits } = require('../utils/videoEdits');
 
 const SORTS = {
   newest: { createdAt: -1 },
@@ -109,6 +111,31 @@ exports.updateClip = asyncHandler(async (req, res) => {
   ['title', 'description', 'game'].forEach((f) => {
     if (body[f] !== undefined) clip[f] = body[f];
   });
+  if (body.videoEdits !== undefined) {
+    if (!clip.originalFile) throw httpError(400, 'The original video is unavailable');
+    const input = path.join(__dirname, '..', '..', clip.originalFile.replace(/^\//, ''));
+    const { duration } = await readSource(input);
+    const videoEdits = normalizeEdits(body.videoEdits, duration);
+    await clip.validate();
+
+    const editRevision = randomUUID();
+    const updated = await Clip.findOneAndUpdate(
+      { _id: clip._id, editStatus: { $ne: 'processing' } },
+      { $set: {
+        title: clip.title, description: clip.description, game: clip.game,
+        videoEdits, editRevision, editStatus: 'processing',
+      } },
+      { returnDocument: 'after', runValidators: true }
+    );
+    if (!updated) throw httpError(409, 'A video edit is already rendering. Try again when it finishes.');
+    try {
+      await transcodeQueue.add('render-edit', { clipId: clip.id, editRevision });
+    } catch (err) {
+      await Clip.updateOne({ _id: clip._id, editRevision, editStatus: 'processing' }, { editStatus: 'failed' });
+      throw err;
+    }
+    return res.status(202).json({ clip: updated });
+  }
   await clip.save(); // runs schema validation
   res.json({ clip });
 });
@@ -124,5 +151,8 @@ exports.deleteClip = asyncHandler(async (req, res) => {
     Comment.deleteMany({ clipId: clip._id }),
     clip.deleteOne(),
   ]);
+  await fs.rm(path.join(__dirname, '..', '..', 'uploads', 'edits', clip.id), {
+    recursive: true, force: true,
+  }).catch(console.error);
   res.json({ message: 'Clip deleted' });
 });

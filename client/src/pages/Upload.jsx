@@ -36,7 +36,7 @@ export default function Upload() {
     try {
       const { clip } = await uploadClip(fd, setProgress);
       toast.success('Clip uploaded');
-      navigate(`/clips/${clip._id}`);
+      navigate(`/clips/${clip._id}/edit`, { replace: true });
     } catch (err) { setError(err.message); setBusy(false); }
   };
 

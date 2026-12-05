@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useToast } from '../context/ToastContext.jsx';
 import ClipCard from '../components/ClipCard.jsx';
-import ClipForm from '../components/ClipForm.jsx';
 import { Loading, ErrorBox, Empty } from '../components/States.jsx';
 
 export default function MyClips() {
@@ -11,8 +10,6 @@ export default function MyClips() {
   const [clips, setClips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [editing, setEditing] = useState(null);
-  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -22,17 +19,6 @@ export default function MyClips() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
-
-  const save = async (form) => {
-    setSaving(true);
-    try {
-      const { clip } = await api.patch(`/clips/${editing._id}`, form);
-      setClips(clips.map((c) => (c._id === clip._id ? clip : c)));
-      setEditing(null);
-      toast.success('Clip updated');
-    } catch (e) { toast.error(e.message); }
-    finally { setSaving(false); }
-  };
 
   const remove = async (clip) => {
     if (!window.confirm(`Delete "${clip.title}"? This removes the video and its comments.`)) return;
@@ -60,21 +46,13 @@ export default function MyClips() {
         {clips.map((c) => (
           <ClipCard key={c._id} clip={c}>
             <div className="row">
-              <button className="btn btn-ghost btn-sm" onClick={() => setEditing(c)}>Edit</button>
+              <Link className="btn btn-ghost btn-sm" to={`/clips/${c._id}/edit`}>Edit</Link>
               <button className="btn btn-danger btn-sm" onClick={() => remove(c)}>Delete</button>
             </div>
           </ClipCard>
         ))}
       </div>
 
-      {editing && (
-        <div className="modal-backdrop" onClick={() => setEditing(null)}>
-          <div className="panel modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <h2>Edit clip</h2>
-            <ClipForm initial={editing} onSubmit={save} onCancel={() => setEditing(null)} busy={saving} />
-          </div>
-        </div>
-      )}
     </>
   );
 }

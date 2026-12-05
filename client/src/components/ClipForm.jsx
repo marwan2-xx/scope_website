@@ -1,17 +1,17 @@
 import { useState } from 'react';
 
-// Used by the edit dialog; the Upload page has its own form because it also sends a file.
-export default function ClipForm({ initial, onSubmit, onCancel, busy }) {
+export default function ClipForm({ initial, onSubmit, onCancel, busy, children }) {
   const [form, setForm] = useState({ title: initial.title, game: initial.game || '', description: initial.description || '' });
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); onSubmit(form); }} className="form">
-      <label>Title<input value={form.title} onChange={set('title')} maxLength={100} required /></label>
-      <label>Game<input value={form.game} onChange={set('game')} /></label>
-      <label>Description<textarea rows={4} value={form.description} onChange={set('description')} maxLength={1000} /></label>
+      <label>Title<input value={form.title} onChange={set('title')} maxLength={100} required disabled={busy} /></label>
+      <label>Game<input value={form.game} onChange={set('game')} disabled={busy} /></label>
+      <label>Description<textarea rows={4} value={form.description} onChange={set('description')} maxLength={1000} disabled={busy} /></label>
+      {children}
       <div className="row end">
-        <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>Cancel</button>
         <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
       </div>
     </form>

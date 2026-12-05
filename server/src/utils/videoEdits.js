@@ -1,0 +1,121 @@
+const path = require('node:path');
+const fs = require('node:fs/promises');
+const { spawn } = require('node:child_process');
+const { promisify } = require('node:util');
+const ffmpeg = require('fluent-ffmpeg');
+const httpError = require('./httpError');
+
+const probe = promisify(ffmpeg.ffprobe);
+
+async function readSource(file) {
+  const data = await probe(file);
+  const video = data.streams.find((stream) => stream.codec_type === 'video');
+  const duration = Number(video?.duration || data.format.duration);
+  if (!video || !Number.isFinite(duration) || duration <= 0) {
+    throw httpError(400, 'The uploaded video has no readable duration');
+  }
+  return { duration, audio: data.streams.some((stream) => stream.codec_type === 'audio') };
+}
+
+function normalizeEdits(edits, duration) {
+  const invalid = (message) => { throw httpError(400, message); };
+  if (!edits || !Array.isArray(edits.cuts) || !Array.isArray(edits.captions) ||
+      edits.cuts.length > 20 || edits.captions.length > 50) {
+    invalid('Use at most 20 cuts and 50 captions');
+  }
+  const range = (item) => {
+    const { start, end } = item || {};
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > duration + 0.05 || end - start < 0.05) {
+      invalid('Each range must be within the original video and at least 0.05 seconds long');
+    }
+    return { start, end: Math.min(end, duration) };
+  };
+  const cuts = edits.cuts.map(range).sort((a, b) => a.start - b.start);
+  if (cuts.some((cut, index) => index > 0 && cut.start < cuts[index - 1].end)) {
+    invalid('Cut ranges cannot overlap');
+  }
+  const captions = edits.captions.map((item) => {
+    const timing = range(item);
+    const text = typeof item.text === 'string' ? item.text.trim() : '';
+    if (!text || text.length > 200 || text.includes('\0')) invalid('Captions must contain 1–200 characters');
+    return { ...timing, text };
+  }).sort((a, b) => a.start - b.start);
+  if (captions.some((caption, index) => index > 0 && caption.start < captions[index - 1].end)) {
+    invalid('Caption ranges cannot overlap');
+  }
+  const { size, color } = edits.border || {};
+  if (!Number.isInteger(size) || size < 0 || size > 20 || typeof color !== 'string' || !/^#[\da-f]{6}$/i.test(color)) {
+    invalid('Choose a valid border color and a thickness from 0 to 20 percent');
+  }
+  if (remainingRanges(cuts, duration).reduce((total, { start, end }) => total + end - start, 0) < Math.min(0.1, duration)) {
+    invalid('Leave at least 0.1 seconds of video');
+  }
+  return { cuts, captions, border: { size, color: size ? color.toLowerCase() : '#000000' } };
+}
+
+function remainingRanges(cuts, duration) {
+  const ranges = [];
+  let start = 0;
+  for (const cut of cuts) {
+    if (cut.start > start) ranges.push({ start, end: cut.start });
+    start = cut.end;
+  }
+  if (start < duration) ranges.push({ start, end: duration });
+  return ranges;
+}
+
+function runFfmpeg(args, cwd) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.env.FFMPEG_PATH || 'ffmpeg', args, { cwd, windowsHide: true });
+    let stderr = '';
+    child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-4000); });
+    child.on('error', reject);
+    child.on('close', (code) => code === 0 ? resolve() : reject(new Error(`Video render failed: ${stderr}`)));
+  });
+}
+
+async function renderEdits(input, directory, edits) {
+  const { duration, audio } = await readSource(input);
+  const { cuts, captions, border } = normalizeEdits(edits, duration);
+  const ranges = remainingRanges(cuts, duration);
+  const video = ['setpts=PTS-STARTPTS', 'scale=ceil(iw/2)*2:ceil(ih/2)*2'];
+  if (border.size) {
+    video.push(`drawbox=x=0:y=0:w=iw:h=ih:color=0x${border.color.slice(1)}:t=min(iw\\,ih)*${border.size / 100}`);
+  }
+  const font = process.env.CAPTION_FONT_PATH || (process.platform === 'win32'
+    ? path.join(process.env.WINDIR || 'C:/Windows', 'Fonts', 'arial.ttf')
+    : null);
+  if (captions.length && font) await fs.copyFile(font, path.join(directory, 'caption-font.ttf'));
+  for (const [index, caption] of captions.entries()) {
+    const filename = `caption-${index}.txt`;
+    await fs.writeFile(path.join(directory, filename), caption.text);
+    const fontOption = font ? ':fontfile=caption-font.ttf' : '';
+    video.push(`drawtext=textfile=${filename}${fontOption}:expansion=none:fontcolor=white:fontsize=min(h/18\\,w/${Math.max(18, [...caption.text].length)}):box=1:boxcolor=black@0.75:boxborderw=6:x=(w-tw)/2:y=h-th-h*0.10:enable='gte(t,${caption.start})*lt(t,${caption.end})'`);
+  }
+
+  const graph = [`[0:v]${video.join(',')}[source]`];
+  if (ranges.length > 1) {
+    graph.push(`[source]split=${ranges.length}${ranges.map((_, i) => `[vsrc${i}]`).join('')}`);
+  }
+  if (audio) {
+    const outputs = ranges.map((_, i) => `[asrc${i}]`).join('');
+    const split = ranges.length > 1 ? `,asplit=${ranges.length}` : '';
+    graph.push(`[0:a]aresample=async=1:first_pts=0,apad${split}${outputs}`);
+  }
+  ranges.forEach(({ start, end }, i) => {
+    const source = ranges.length > 1 ? `vsrc${i}` : 'source';
+    graph.push(`[${source}]trim=start=${start}:end=${end},setpts=PTS-STARTPTS[v${i}]`);
+    if (audio) graph.push(`[asrc${i}]atrim=start=${start}:end=${end},asetpts=PTS-STARTPTS[a${i}]`);
+  });
+  const segments = ranges.map((_, i) => `[v${i}]${audio ? `[a${i}]` : ''}`).join('');
+  graph.push(`${segments}concat=n=${ranges.length}:v=1:a=${Number(audio)}[video]${audio ? '[audio]' : ''}`);
+  const output = path.join(directory, 'edited.mp4');
+  await runFfmpeg([
+    '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', input, '-filter_complex', graph.join(';'),
+    '-map', '[video]', ...(audio ? ['-map', '[audio]', '-c:a', 'aac', '-shortest'] : []),
+    '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', output,
+  ], directory);
+  return output;
+}
+
+module.exports = { readSource, normalizeEdits, renderEdits };
