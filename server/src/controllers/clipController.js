@@ -35,13 +35,8 @@ exports.createClip = asyncHandler(async (req, res) => {
       description: body.description,
       game: body.game,
       originalFile: fileUrl,
-      status: 'processing',
+      status: 'draft',
       uploader: req.user._id,
-    });
-
-    await transcodeQueue.add('transcode', {
-      clipId: clip._id.toString(),
-      originalFile: fileUrl,
     });
 
     res.status(201).json({ clip });

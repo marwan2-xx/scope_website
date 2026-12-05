@@ -21,6 +21,7 @@ function ClipEditor({ id }) {
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
   const [edits, setEdits] = useState(null);
+  const [appliedEdits, setAppliedEdits] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -29,6 +30,7 @@ function ClipEditor({ id }) {
         if (!active) return;
         setClip(clip);
         setEdits(clip.videoEdits || emptyVideoEdits);
+        setAppliedEdits(clip.videoEdits || emptyVideoEdits);
       })
       .catch((error) => { if (active) setLoadError(error.message); });
     return () => { active = false; };
@@ -60,20 +62,24 @@ function ClipEditor({ id }) {
   if (clip.uploader?._id !== user.id && user.role !== 'admin') {
     return <ErrorBox message="You can only edit your own clips." />;
   }
+  const hasUnappliedEdits = JSON.stringify(edits) !== JSON.stringify(appliedEdits);
+  const needsPublish = clip.status === 'draft' || clip.status === 'failed' || clip.editStatus === 'failed' ||
+    JSON.stringify(appliedEdits) !== JSON.stringify(clip.videoEdits || emptyVideoEdits);
 
   const save = async (form) => {
+    if (hasUnappliedEdits) return;
     setSaving(true);
     setSaveError('');
     try {
-      const videoChanged = JSON.stringify(edits) !== JSON.stringify(clip.videoEdits || emptyVideoEdits);
-      const render = clip.originalFile && (videoChanged || clip.editStatus === 'failed');
+      const render = clip.originalFile && needsPublish;
       const { clip: updated } = await api.patch(
-        `/clips/${id}`, render ? { ...form, videoEdits: edits } : form
+        `/clips/${id}`, render ? { ...form, videoEdits: appliedEdits } : form
       );
       if (render) {
         setClip(updated);
         setEdits(updated.videoEdits);
-        toast.success('Video edits queued');
+        setAppliedEdits(updated.videoEdits);
+        toast.success('Clip queued for publishing');
       } else {
         toast.success('Clip updated');
         navigate(`/clips/${id}`, { replace: true });
@@ -87,19 +93,23 @@ function ClipEditor({ id }) {
     <div className="auth-wrap">
       <section className="panel form clip-editor">
         <Link to="/my-clips">My clips</Link>
-        <h1>Edit clip</h1>
-        {rendering && <p role="status">Rendering your edits. You can leave this page while it finishes.</p>}
-        {clip.editStatus === 'ready' && <Link to={`/clips/${id}`}>Watch rendered clip</Link>}
-        {clip.editStatus === 'failed' && <div className="alert" role="alert">The edit could not be rendered. Save changes to retry.</div>}
+        <h1>{clip.status === 'draft' ? 'Edit draft' : 'Edit clip'}</h1>
+        {rendering && <p role="status">Preparing playback resolutions. You can leave this page while it finishes.</p>}
+        {clip.editStatus === 'ready' && <Link to={`/clips/${id}`}>Watch published clip</Link>}
+        {clip.editStatus === 'failed' && <div className="alert" role="alert">Rendering failed. Publish again to retry.</div>}
         {saveError && <div className="alert" role="alert">{saveError}</div>}
         <ClipForm
           initial={clip}
           onSubmit={save}
-          onCancel={() => navigate(`/clips/${id}`, { replace: true })}
+          onCancel={() => navigate(clip.status === 'draft' ? '/my-clips' : `/clips/${id}`, { replace: true })}
           busy={saving || rendering}
+          submitLabel={needsPublish ? 'Publish clip' : 'Save changes'}
+          submitDisabled={hasUnappliedEdits}
         >
           {clip.originalFile && (
-            <VideoEdits source={clip.originalFile} edits={edits} onChange={setEdits} disabled={saving || rendering} />
+            <VideoEdits source={clip.originalFile} edits={edits} appliedEdits={appliedEdits}
+              onChange={setEdits} onApply={setAppliedEdits} hasUnappliedEdits={hasUnappliedEdits}
+              disabled={saving || rendering} />
           )}
         </ClipForm>
       </section>

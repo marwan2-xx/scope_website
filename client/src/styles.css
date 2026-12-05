@@ -94,12 +94,12 @@ textarea { resize: vertical; }
 .edit-tools > .btn { justify-self: start; }
 .edit-range { display: flex; align-items: end; flex-wrap: wrap; gap: 0.5rem; }
 .edit-range label { flex: 1 1 135px; min-width: 0; }
+.edit-time { flex: 1 1 135px; display: grid; gap: 0.25rem; min-width: 0; }
+.edit-time .btn { justify-self: start; }
 .edit-preview { position: relative; isolation: isolate; background: #000; justify-self: center; max-width: 100%; }
 .edit-preview video { display: block; max-width: 100%; max-height: 55vh; }
 .edit-preview-overlay { position: absolute; inset: 0; pointer-events: none; display: grid; align-items: end; justify-items: center; padding: 0 8% max(3rem, 10%); }
 .edit-preview-overlay span { max-width: 100%; padding: 0.2em 0.4em; background: rgb(0 0 0 / 75%); color: white; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
-.form .edit-checkbox { display: flex; align-items: center; gap: 0.5rem; }
-.form .edit-checkbox input { width: auto; }
 .dropzone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 1.6rem 1rem; text-align: center; cursor: pointer; color: var(--muted); position: relative; }
 .dropzone:hover, .dropzone:focus-within { border-color: var(--accent); color: var(--text); }
 .dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

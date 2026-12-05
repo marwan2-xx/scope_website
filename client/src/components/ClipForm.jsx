@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export default function ClipForm({ initial, onSubmit, onCancel, busy, children }) {
+export default function ClipForm({ initial, onSubmit, onCancel, busy, children, submitLabel = 'Save changes', submitDisabled }) {
   const [form, setForm] = useState({ title: initial.title, game: initial.game || '', description: initial.description || '' });
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -12,7 +12,7 @@ export default function ClipForm({ initial, onSubmit, onCancel, busy, children }
       {children}
       <div className="row end">
         <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>Cancel</button>
-        <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
+        <button className="btn btn-primary" disabled={busy || submitDisabled}>{busy ? 'Please wait…' : submitLabel}</button>
       </div>
     </form>
   );

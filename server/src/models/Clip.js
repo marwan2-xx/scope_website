@@ -7,7 +7,7 @@ const clipSchema = new mongoose.Schema(
     game: { type: String, default: '', trim: true },
     originalFile: { type: String, default: '' },
     hlsMasterPlaylist: { type: String, default: '' },
-    status: { type: String, enum: ['processing', 'ready', 'failed'], default: 'processing' },
+    status: { type: String, enum: ['draft', 'processing', 'ready', 'failed'], default: 'processing' },
     errorMessage: { type: String, default: '' },
     videoEdits: { type: mongoose.Schema.Types.Mixed },
     editRevision: String,

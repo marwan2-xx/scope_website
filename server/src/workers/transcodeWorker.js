@@ -17,9 +17,13 @@ async function renderClipEdit({ clipId, editRevision }) {
   const outDir = path.join(serverRoot, relativeDir);
   let temporary;
   try {
-    temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'scope-edit-'));
     const original = path.join(serverRoot, clip.originalFile.replace(/^\//, ''));
-    const inputPath = await renderEdits(original, temporary, clip.videoEdits);
+    const { cuts, captions, border } = clip.videoEdits;
+    let inputPath = original;
+    if (cuts.length || captions.length || border.size) {
+      temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'scope-edit-'));
+      inputPath = await renderEdits(original, temporary, clip.videoEdits);
+    }
     await transcodeToHls({ inputPath, outDir });
     const previous = await Clip.findOneAndUpdate(filter, {
       status: 'ready', editStatus: 'ready', errorMessage: '',

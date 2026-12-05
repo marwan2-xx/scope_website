@@ -35,7 +35,7 @@ export default function Upload() {
     setBusy(true); setError(''); setProgress(0);
     try {
       const { clip } = await uploadClip(fd, setProgress);
-      toast.success('Clip uploaded');
+      toast.success('Draft uploaded');
       navigate(`/clips/${clip._id}/edit`, { replace: true });
     } catch (err) { setError(err.message); setBusy(false); }
   };
@@ -55,7 +55,7 @@ export default function Upload() {
         {busy && (
           <div className="progress" aria-label="Upload progress">
             <div style={{ width: `${progress}%` }} />
-            <span>{progress < 100 ? `Uploading ${progress}%` : 'Saving clip…'}</span>
+            <span>{progress < 100 ? `Uploading ${progress}%` : 'Saving draft…'}</span>
           </div>
         )}
         <button className="btn btn-primary" disabled={busy}>{busy ? 'Uploading…' : 'Upload clip'}</button>

@@ -25,12 +25,18 @@ function RangeList({ name, items, onChange, cursor, duration, limit }) {
             </label>
           )}
           {['start', 'end'].map((field) => (
-            <label key={field}>{field === 'start' ? 'Start (seconds)' : 'End (seconds)'}
-              <input aria-label={`${name} ${index + 1} ${field} time in seconds`} type="number"
-                min="0" max={duration ? duration + 0.001 : undefined} step="any" required
-                value={item[field]} onChange={(event) => update(index, field, event.target.value === ''
-                  ? '' : event.target.valueAsNumber)} />
-            </label>
+            <div className="edit-time" key={field}>
+              <label>{field === 'start' ? 'Start (seconds)' : 'End (seconds)'}
+                <input aria-label={`${name} ${index + 1} ${field} time in seconds`} type="number"
+                  min="0" max={duration ? duration + 0.001 : undefined} step="any" required
+                  value={item[field]} onChange={(event) => update(index, field, event.target.value === ''
+                    ? '' : event.target.valueAsNumber)} />
+              </label>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={!duration}
+                onClick={() => update(index, field, Number(cursor.toFixed(3)))}>
+                {field === 'start' ? 'Set start here' : 'Set end here'}
+              </button>
+            </div>
           ))}
           <button type="button" className="btn btn-ghost" aria-label={`Remove ${name.toLowerCase()} ${index + 1}`}
             onClick={() => onChange(items.filter((_, i) => i !== index))}>Remove</button>
@@ -43,15 +49,36 @@ function RangeList({ name, items, onChange, cursor, duration, limit }) {
   );
 }
 
-export default function VideoEdits({ source, edits, onChange, disabled }) {
+function previewError(edits, duration) {
+  for (const [label, items] of [['Cuts', edits.cuts], ['Captions', edits.captions]]) {
+    const sorted = [...items].sort((a, b) => a.start - b.start);
+    if (sorted.some(({ start, end }) => !Number.isFinite(start) || !Number.isFinite(end) ||
+      start < 0 || end > duration + 0.001 || end - start < 0.05)) {
+      return `${label} need a start and end within the clip, at least 0.05 seconds apart.`;
+    }
+    if (sorted.some((item, index) => index > 0 && item.start < sorted[index - 1].end)) {
+      return `${label} cannot overlap.`;
+    }
+  }
+  if (edits.captions.some(({ text }) => !text.trim())) return 'Enter text for each caption.';
+  const removed = edits.cuts.reduce((total, { start, end }) => total + end - start, 0);
+  if (duration - removed < Math.min(duration, 0.1)) return 'Leave at least 0.1 seconds of video.';
+  return '';
+}
+
+export default function VideoEdits({ source, edits, appliedEdits, onChange, onApply, hasUnappliedEdits, disabled }) {
   const video = useRef(null);
   const [duration, setDuration] = useState(0);
   const [cursor, setCursor] = useState(0);
-  const [previewCuts, setPreviewCuts] = useState(false);
+  const [previewApplied, setPreviewApplied] = useState(false);
+  const [error, setError] = useState('');
   const [shortSide, setShortSide] = useState(0);
   const { cuts, captions, border } = edits;
-  const caption = captions.find(({ start, end }) => cursor >= start && cursor < end);
-  const update = (field) => (value) => onChange({ ...edits, [field]: value });
+  const caption = previewApplied && appliedEdits.captions.find(({ start, end }) => cursor >= start && cursor < end);
+  const update = (field) => (value) => {
+    setError('');
+    onChange({ ...edits, [field]: value });
+  };
 
   useEffect(() => {
     const player = video.current;
@@ -66,12 +93,37 @@ export default function VideoEdits({ source, edits, onChange, disabled }) {
     return () => observer.disconnect();
   }, []);
 
-  const updatePlayhead = () => {
+  useEffect(() => {
     const player = video.current;
-    const cut = previewCuts && !player.paused && cuts.find(({ start, end }) =>
-      Number.isFinite(end) && player.currentTime >= start && player.currentTime < end);
-    if (cut) player.currentTime = Math.min(cut.end, player.duration);
+    let frame;
+    const tick = () => {
+      const cut = previewApplied && !player.seeking && appliedEdits.cuts.find(({ start, end }) =>
+        player.currentTime >= start && player.currentTime < end);
+      if (cut) player.currentTime = Math.min(cut.end, player.duration);
+      setCursor(player.currentTime);
+      if (!player.paused && !player.ended) frame = requestAnimationFrame(tick);
+    };
+    const start = () => { cancelAnimationFrame(frame); tick(); };
+    player.addEventListener('play', start);
+    start();
+    return () => {
+      player.removeEventListener('play', start);
+      cancelAnimationFrame(frame);
+    };
+  }, [previewApplied, appliedEdits]);
+
+  const apply = () => {
+    const message = previewError(edits, duration);
+    setError(message);
+    if (message) return;
+    onApply(edits);
+    setPreviewApplied(true);
+    const player = video.current;
+    const leadingCut = edits.cuts.find(({ start }) => start === 0);
+    player.currentTime = leadingCut?.end || 0;
     setCursor(player.currentTime);
+    player.scrollIntoView({ block: 'nearest' });
+    player.play().catch(() => {});
   };
 
   return (
@@ -79,22 +131,26 @@ export default function VideoEdits({ source, edits, onChange, disabled }) {
       <h2>Video edits</h2>
       <div className="edit-preview">
         <video ref={video} controls playsInline preload="metadata" src={fileUrl(source)}
-          aria-label="Clip preview" onTimeUpdate={updatePlayhead} onPlay={updatePlayhead}
+          aria-label="Clip preview" onTimeUpdate={(event) => setCursor(event.currentTarget.currentTime)}
           onLoadedMetadata={(event) => {
             const player = event.currentTarget;
             setDuration(player.duration);
             setShortSide(Math.min(player.clientWidth, player.clientHeight));
           }} />
         <div className="edit-preview-overlay" aria-hidden="true"
-          style={{ boxShadow: `inset 0 0 0 ${shortSide * border.size / 100}px ${border.color}` }}>
+          style={{ boxShadow: previewApplied
+            ? `inset 0 0 0 ${shortSide * appliedEdits.border.size / 100}px ${appliedEdits.border.color}`
+            : undefined }}>
           {caption?.text && <span>{caption.text}</span>}
         </div>
       </div>
-      <label className="edit-checkbox">
-        <input type="checkbox" checked={previewCuts} onChange={(event) => setPreviewCuts(event.target.checked)} />
-        Skip cuts during preview
-      </label>
-      <p className="muted">Playhead {cursor.toFixed(2)}s / {duration.toFixed(2)}s. All times refer to the original video.</p>
+      <div className="row between">
+        <span className="muted">{previewApplied ? 'Applied preview' : 'Original video'} · {cursor.toFixed(2)}s / {duration.toFixed(2)}s</span>
+        {previewApplied && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPreviewApplied(false)}>Show original</button>
+        )}
+      </div>
+      <p className="muted">Use the player to find a moment, then set the start or end from the playhead. Times refer to the original video.</p>
       <fieldset className="edit-tools" disabled={disabled}>
         <RangeList name="Cut" items={cuts} onChange={update('cuts')} cursor={cursor} duration={duration} limit={20} />
         <RangeList name="Caption" items={captions} onChange={update('captions')} cursor={cursor} duration={duration} limit={50} />
@@ -110,6 +166,13 @@ export default function VideoEdits({ source, edits, onChange, disabled }) {
           </label>
         </fieldset>
       </fieldset>
+      {error && <div className="alert" role="alert">{error}</div>}
+      <div className="row">
+        <button type="button" className="btn btn-ghost" disabled={disabled || !duration} onClick={apply}>
+          Apply and preview
+        </button>
+        {hasUnappliedEdits && <span className="muted">Apply your changes before publishing.</span>}
+      </div>
     </div>
   );
 }
