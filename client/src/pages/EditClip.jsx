@@ -45,6 +45,10 @@ function ClipEditor({ id }) {
       try {
         const { clip } = await api.get(`/clips/${id}`);
         if (!active) return;
+        if (clip.editStatus === 'ready') {
+          navigate(`/clips/${id}`, { replace: true });
+          return;
+        }
         setClip(clip);
         if (clip.editStatus !== 'processing') return;
       } catch (error) {
@@ -55,11 +59,12 @@ function ClipEditor({ id }) {
     };
     timer = setTimeout(check, 2000);
     return () => { active = false; clearTimeout(timer); };
-  }, [id, rendering]);
+  }, [id, navigate, rendering]);
 
   if (loadError) return <ErrorBox message={loadError} />;
   if (!clip) return <Loading label="Loading clip…" />;
-  if (clip.uploader?._id !== user.id && user.role !== 'admin') {
+  const uploaderId = typeof clip.uploader === 'string' ? clip.uploader : clip.uploader?._id;
+  if (uploaderId !== user.id && user.role !== 'admin') {
     return <ErrorBox message="You can only edit your own clips." />;
   }
   const hasUnappliedEdits = JSON.stringify(edits) !== JSON.stringify(appliedEdits);
