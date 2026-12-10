@@ -50,13 +50,13 @@ function RangeList({ name, title, items, onChange, cursor, duration, limit }) {
 }
 
 function previewError(edits, duration) {
-  for (const [label, items] of [['Cuts', edits.cuts], ['Captions', edits.captions], ['Audio mute ranges', edits.muteRanges || []]]) {
+  for (const [label, items] of [['Cuts', edits.cuts], ['Captions', edits.captions], ['Audio beep ranges', edits.beepRanges || []]]) {
     const sorted = [...items].sort((a, b) => a.start - b.start);
     if (sorted.some(({ start, end }) => !Number.isFinite(start) || !Number.isFinite(end) ||
       start < 0 || end > duration + 0.001 || end - start < 0.05)) {
       return `${label} need a start and end within the clip, at least 0.05 seconds apart.`;
     }
-    if (label !== 'Audio mute ranges' && sorted.some((item, index) => index > 0 && item.start < sorted[index - 1].end)) {
+    if (label !== 'Audio beep ranges' && sorted.some((item, index) => index > 0 && item.start < sorted[index - 1].end)) {
       return `${label} cannot overlap.`;
     }
   }
@@ -68,6 +68,7 @@ function previewError(edits, duration) {
 
 export default function VideoEdits({ source, edits, appliedEdits, onChange, onApply, hasUnappliedEdits, disabled }) {
   const video = useRef(null);
+  const beep = useRef(null);
   const [duration, setDuration] = useState(0);
   const [cursor, setCursor] = useState(0);
   const [previewApplied, setPreviewApplied] = useState(false);
@@ -75,11 +76,18 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
   const [shortSide, setShortSide] = useState(0);
   const { cuts, captions, border } = edits;
   const caption = previewApplied && appliedEdits.captions.find(({ start, end }) => cursor >= start && cursor < end);
-  const isCensored = (time) => appliedEdits.muteRanges?.some(({ start, end }) => time >= start && time < end);
+  const isCensored = (time) => appliedEdits.beepRanges?.some(({ start, end }) => time >= start && time < end);
   const update = (field) => (value) => {
     setError('');
     onChange({ ...edits, [field]: value });
   };
+
+  useEffect(() => {
+    return () => {
+      beep.current?.context.close().catch(() => {});
+      beep.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     const player = video.current;
@@ -99,12 +107,17 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
     let frame;
     let mutedBeforeCensor;
     const syncAudio = () => {
-      if (previewApplied && isCensored(player.currentTime)) {
+      const censored = previewApplied && isCensored(player.currentTime);
+      if (censored) {
         mutedBeforeCensor ??= player.muted;
         if (!player.muted) player.muted = true;
       } else if (mutedBeforeCensor !== undefined) {
         player.muted = mutedBeforeCensor;
         mutedBeforeCensor = undefined;
+      }
+      if (beep.current) {
+        beep.current.gain.gain.value = censored && !player.paused && !player.seeking && !player.ended && !mutedBeforeCensor
+          ? 0.18 * player.volume : 0;
       }
     };
     const tick = () => {
@@ -120,22 +133,45 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
     player.addEventListener('seeking', syncAudio);
     player.addEventListener('timeupdate', syncAudio);
     player.addEventListener('volumechange', syncAudio);
+    player.addEventListener('pause', syncAudio);
+    player.addEventListener('ended', syncAudio);
     start();
     return () => {
       player.removeEventListener('play', start);
       player.removeEventListener('seeking', syncAudio);
       player.removeEventListener('timeupdate', syncAudio);
       player.removeEventListener('volumechange', syncAudio);
+      player.removeEventListener('pause', syncAudio);
+      player.removeEventListener('ended', syncAudio);
       cancelAnimationFrame(frame);
+      if (beep.current) beep.current.gain.gain.value = 0;
       if (mutedBeforeCensor !== undefined) player.muted = mutedBeforeCensor;
     };
   }, [previewApplied, appliedEdits]);
 
   const apply = () => {
-    const message = previewError(edits, duration);
+    const { muteRanges, ...currentEdits } = edits;
+    const nextEdits = muteRanges && !currentEdits.beepRanges
+      ? { ...currentEdits, beepRanges: muteRanges } : currentEdits;
+    const message = previewError(nextEdits, duration);
     setError(message);
     if (message) return;
-    onApply(edits);
+    if (muteRanges) onChange(nextEdits);
+    onApply(nextEdits);
+    if (nextEdits.beepRanges?.length) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!beep.current && AudioContext) {
+        const context = new AudioContext();
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.frequency.value = 1000;
+        gain.gain.value = 0;
+        oscillator.connect(gain).connect(context.destination);
+        oscillator.start();
+        beep.current = { context, gain };
+      }
+      beep.current?.context.resume().catch(() => {});
+    }
     setPreviewApplied(true);
     const player = video.current;
     const leadingCut = edits.cuts.find(({ start }) => start === 0);
@@ -175,8 +211,8 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
       <fieldset className="edit-tools" disabled={disabled}>
         <RangeList name="Cut" title="Cuts" items={cuts} onChange={update('cuts')} cursor={cursor} duration={duration} limit={20} />
         <RangeList name="Caption" title="Captions" items={captions} onChange={update('captions')} cursor={cursor} duration={duration} limit={50} />
-        <RangeList name="Mute range" title="Audio censorship" items={edits.muteRanges || []}
-          onChange={update('muteRanges')} cursor={cursor} duration={duration} limit={50} />
+        <RangeList name="Beep range" title="Audio censorship" items={edits.beepRanges ?? edits.muteRanges ?? []}
+          onChange={update('beepRanges')} cursor={cursor} duration={duration} limit={50} />
         <fieldset className="edit-tools">
           <legend>Border</legend>
           <label>Thickness ({border.size}% of the shorter side)

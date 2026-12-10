@@ -23,9 +23,9 @@ function normalizeEdits(edits, duration) {
       edits.cuts.length > 20 || edits.captions.length > 50) {
     invalid('Use at most 20 cuts and 50 captions');
   }
-  const muteRanges = edits.muteRanges === undefined ? [] : edits.muteRanges;
-  if (!Array.isArray(muteRanges) || muteRanges.length > 50) {
-    invalid('Use at most 50 audio mute ranges');
+  const beepRanges = edits.beepRanges ?? edits.muteRanges ?? [];
+  if (!Array.isArray(beepRanges) || beepRanges.length > 50) {
+    invalid('Use at most 50 audio beep ranges');
   }
   const range = (item) => {
     const { start, end } = item || {};
@@ -57,7 +57,7 @@ function normalizeEdits(edits, duration) {
   }
   return {
     cuts, captions, border: { size, color: size ? color.toLowerCase() : '#000000' },
-    ...(muteRanges.length ? { muteRanges: muteRanges.map(range) } : {}),
+    ...(beepRanges.length ? { beepRanges: beepRanges.map(range) } : {}),
   };
 }
 
@@ -83,8 +83,9 @@ function runFfmpeg(args, cwd) {
 }
 
 async function renderEdits(input, directory, edits) {
-  const { duration, audio } = await readSource(input);
-  const { cuts, captions, border, muteRanges = [] } = normalizeEdits(edits, duration);
+  const { duration, audio: hasSourceAudio } = await readSource(input);
+  const { cuts, captions, border, beepRanges = [] } = normalizeEdits(edits, duration);
+  const audio = hasSourceAudio || beepRanges.length > 0;
   const ranges = remainingRanges(cuts, duration);
   const video = ['setpts=PTS-STARTPTS', 'scale=ceil(iw/2)*2:ceil(ih/2)*2'];
   if (border.size) {
@@ -108,10 +109,11 @@ async function renderEdits(input, directory, edits) {
   if (audio) {
     const outputs = ranges.map((_, i) => `[asrc${i}]`).join('');
     const split = ranges.length > 1 ? `,asplit=${ranges.length}` : '';
-    const muted = muteRanges.map(({ start, end }) => `gte(t,${start})*lt(t,${end})`).join('+');
+    const censored = beepRanges.map(({ start, end }) => `gte(t,${start})*lt(t,${end})`).join('+');
     // Evaluate every sample on the source timeline before cutting or joining segments.
-    const censor = muted ? `,aeval=exprs='if(${muted},0,val(ch))':channel_layout=same` : '';
-    graph.push(`[0:a]aresample=async=1:first_pts=0${censor},apad${split}${outputs}`);
+    const censor = censored ? `,aeval=exprs='if(${censored},0.18*sin(2*PI*1000*t),val(ch))':channel_layout=same` : '';
+    const source = hasSourceAudio ? '[0:a]aresample=async=1:first_pts=0,apad' : 'anullsrc=r=48000:cl=stereo';
+    graph.push(`${source}${censor}${split}${outputs}`);
   }
   ranges.forEach(({ start, end }, i) => {
     const source = ranges.length > 1 ? `vsrc${i}` : 'source';
