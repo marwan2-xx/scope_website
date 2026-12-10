@@ -4,26 +4,33 @@ const CUSTOM_GAME = '__custom_game__';
 
 // Esports Charts 2026 peak-viewership ranking, checked December 10, 2026.
 const ESPORTS_GAMES = [
-  'Mobile Legends: Bang Bang',
   'League of Legends',
   'Counter-Strike',
+  'Call of Duty',
   'Dota 2',
-  'PUBG Mobile',
   'Valorant',
-  'Free Fire',
   'Fortnite',
   'PUBG: Battlegrounds',
-  'Honor of Kings',
-  'Arena of Valor',
-  'Battlegrounds Mobile India',
+  'Arc Raiders',
   'Rocket League',
   'Apex Legends',
   'EA Sports FC Online',
   'Overwatch',
-  'Call of Duty',
-  'Magic Chess: Go Go',
+  'Free Fire',
+  'PUBG Mobile',
   'GeoGuessr',
-  'Call of Duty: Warzone',
+  'Chess.com',
+  'Hearthstone',
+  'StarCraft II',
+  'World of Warcraft',
+  'Teamfight Tactics',
+  'Minecraft',
+  'Forza Horizon',
+  'TrackMania',
+  'iRacing',
+  'Assetto Corsa',
+  'Clash Royale',
+  'Brawl Stars'
 ];
 
 export default function GameField({ value, onChange, disabled }) {
