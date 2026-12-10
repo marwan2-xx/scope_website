@@ -13,7 +13,8 @@
   --page-gutter: clamp(1rem, 2vw, 3rem);
 }
 * { box-sizing: border-box; }
-html { font-size: clamp(100%, calc(.94rem + .06vw), 112.5%); }
+/* Scale shared type, controls, and spacing across desktop widths. */
+html { font-size: clamp(100%, calc(.375rem + .625vw), 137.5%); }
 body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 400 1rem/1.5 'Figtree', system-ui, sans-serif;
@@ -96,16 +97,16 @@ textarea { resize: vertical; }
 .alert { background: rgba(255,107,122,.12); border: 1px solid var(--danger); color: var(--danger); border-radius: 8px; padding: .7rem .9rem; font-size: .92rem; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.75rem; }
 .auth-wrap { display: flex; justify-content: center; padding-top: 1.5rem; }
-.auth-wrap .panel { width: min(420px, 100%); }
-.auth-wrap .panel.wide { width: min(620px, 100%); }
-.auth-wrap .panel.clip-editor { width: min(820px, 100%); }
+.auth-wrap .panel { width: min(26.25rem, 100%); }
+.auth-wrap .panel.wide { width: min(38.75rem, 100%); }
+.auth-wrap .panel.clip-editor { width: min(51.25rem, 100%); }
 .video-editing, .edit-tools { display: grid; gap: 0.8rem; min-width: 0; }
 .edit-tools { border: 0; padding: 0; margin: 0; }
 .edit-tools legend { font-weight: 600; margin-bottom: 0.5rem; }
 .edit-tools > .btn { justify-self: start; }
 .edit-range { display: flex; align-items: end; flex-wrap: wrap; gap: 0.5rem; }
-.edit-range label { flex: 1 1 135px; min-width: 0; }
-.edit-time { flex: 1 1 135px; display: grid; gap: 0.25rem; min-width: 0; }
+.edit-range label { flex: 1 1 8.5rem; min-width: 0; }
+.edit-time { flex: 1 1 8.5rem; display: grid; gap: 0.25rem; min-width: 0; }
 .edit-time .btn { justify-self: start; }
 .edit-preview { position: relative; isolation: isolate; background: #000; justify-self: center; max-width: 100%; }
 .edit-preview video { display: block; max-width: 100%; max-height: 55vh; }
@@ -116,7 +117,7 @@ textarea { resize: vertical; }
 .dropzone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 1.6rem 1rem; text-align: center; cursor: pointer; color: var(--muted); position: relative; }
 .dropzone:hover, .dropzone:focus-within { border-color: var(--accent); color: var(--text); }
 .dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.progress { position: relative; height: 28px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.progress { position: relative; height: 1.75rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .progress div { height: 100%; background: var(--accent); transition: width .2s; }
 .progress span { position: absolute; inset: 0; display: grid; place-items: center; font-size: .82rem; font-weight: 600; mix-blend-mode: difference; color: #fff; }
 
@@ -220,7 +221,7 @@ textarea { resize: vertical; }
 
 /* modal + toasts */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(8,10,20,.7); display: grid; place-items: center; padding: 1rem; z-index: 50; }
-.modal { width: min(520px, 100%); }
+.modal { width: min(32.5rem, 100%); }
 .toasts { position: fixed; bottom: 1.25rem; right: 1.25rem; display: flex; flex-direction: column; gap: .5rem; z-index: 100; }
 .toast { padding: .7rem 1rem; border-radius: 8px; background: var(--surface-2); border-left: 4px solid var(--ok); box-shadow: 0 6px 20px rgba(0,0,0,.35); }
 .toast-error { border-left-color: var(--danger); }
