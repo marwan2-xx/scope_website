@@ -19,8 +19,7 @@ export default function Shorts() {
   const feed = useRef(null);
   const viewed = useRef(new Set());
   const waitingToAdvance = useRef(null);
-  const commentsDialog = useRef(null);
-  const [commentsClip, setCommentsClip] = useState(null);
+  const [commentsId, setCommentsId] = useState(null);
   const [clips, setClips] = useState([]);
   const [active, setActive] = useState(0);
   const [page, setPage] = useState(1);
@@ -28,6 +27,7 @@ export default function Shorts() {
   const [hasMore, setHasMore] = useState(false);
   const [retry, setRetry] = useState(0);
   const [error, setError] = useState('');
+  const commentsOpen = Boolean(commentsId && clips[active]?._id === commentsId);
 
   useEffect(() => {
     let current = true;
@@ -56,30 +56,30 @@ export default function Shorts() {
     if (!feed.current) return;
     const observer = new IntersectionObserver((entries) => {
       const visible = entries.find((entry) => entry.intersectionRatio >= .65);
-      if (visible) setActive(Number(visible.target.dataset.index));
+      if (visible) {
+        const next = Number(visible.target.dataset.index);
+        setActive(next);
+        setCommentsId((id) => id === clips[next]?._id ? id : null);
+      }
     }, { root: feed.current, threshold: .65 });
     for (const slide of feed.current.children) observer.observe(slide);
     return () => observer.disconnect();
-  }, [clips.length]);
-
-  useEffect(() => {
-    if (commentsClip && !commentsDialog.current.open) commentsDialog.current.showModal();
-  }, [commentsClip]);
+  }, [clips]);
 
   useEffect(() => {
     const finished = waitingToAdvance.current;
-    if (finished === null || commentsClip) return;
+    if (finished === null || commentsOpen) return;
     if (finished !== active || scrollToClip(feed.current, active + 1) || (!hasMore && page === loadedPage)) {
       waitingToAdvance.current = null;
     }
-  }, [active, clips.length, hasMore, loadedPage, page, commentsClip]);
+  }, [active, clips.length, hasMore, loadedPage, page, commentsOpen]);
 
   const move = (offset) => {
     waitingToAdvance.current = null;
     scrollToClip(feed.current, active + offset);
   };
   const advance = () => {
-    if (commentsClip) {
+    if (commentsOpen) {
       waitingToAdvance.current = active;
       return;
     }
@@ -93,9 +93,13 @@ export default function Shorts() {
     api.post(`/clips/${id}/views`).catch(() => viewed.current.delete(id));
   };
   const retryLoad = () => setRetry((attempt) => attempt + 1);
+  const closeComments = () => {
+    setCommentsId(null);
+    document.getElementById('short-comments-toggle')?.focus({ preventScroll: true });
+  };
 
   return (
-    <section className="shorts-page" aria-label="Shorts">
+    <section className={`shorts-page${commentsOpen ? ' shorts-page-comments' : ''}`} aria-label="Shorts">
       {!clips.length && error && <ErrorBox message={error} onRetry={retryLoad} />}
       {!clips.length && !error && (loadedPage ? <Empty title="No published clips yet" /> : <Loading label="Loading shorts…" />)}
       {clips.length > 0 && (
@@ -107,7 +111,9 @@ export default function Shorts() {
               move(event.key === 'ArrowUp' ? -1 : 1);
             }}>
             {clips.map((clip, index) => (
-              <article key={clip._id} data-index={index} className="shorts-slide" aria-label={clip.title}>
+              <article key={clip._id} data-index={index}
+                className={`shorts-slide${index === active && commentsOpen ? ' shorts-slide-comments' : ''}`}
+                aria-label={clip.title}>
                 <div className="shorts-frame">
                   {index === active
                     ? <VideoPlayer clip={clip} autoPlay onEnded={advance} onFirstPlayback={() => recordView(clip._id)} />
@@ -117,7 +123,25 @@ export default function Shorts() {
                     {clip.game && <span>{clip.game}</span>}
                   </div>
                 </div>
-                {index === active && <ShortActions clip={clip} onComments={setCommentsClip} />}
+                {index === active && (
+                  <div className="shorts-side">
+                    <ShortActions clip={clip} commentsOpen={commentsOpen}
+                      onComments={() => commentsOpen ? closeComments() : setCommentsId(clip._id)} />
+                    {commentsOpen && (
+                      <section id="shorts-comments-panel" className="panel shorts-comments"
+                        aria-label={`Comments on ${clip.title}`}
+                        onKeyDown={(event) => { if (event.key === 'Escape') closeComments(); }}>
+                        <div className="row shorts-comments-heading">
+                          <h2>Comments</h2>
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={closeComments}>Close</button>
+                        </div>
+                        <div className="shorts-comments-body">
+                          <Comments key={clip._id} clipId={clip._id} />
+                        </div>
+                      </section>
+                    )}
+                  </div>
+                )}
               </article>
             ))}
           </div>
@@ -130,18 +154,6 @@ export default function Shorts() {
           {error && <div className="shorts-feedback"><ErrorBox message={error} onRetry={retryLoad} /></div>}
         </>
       )}
-      <dialog ref={commentsDialog} className="panel shorts-comments" aria-labelledby="shorts-comments-title"
-        onClose={() => setCommentsClip(null)}>
-        {commentsClip && (
-          <>
-            <div className="row between">
-              <h2 id="shorts-comments-title">{commentsClip.title}</h2>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => commentsDialog.current.close()}>Close</button>
-            </div>
-            <Comments key={commentsClip._id} clipId={commentsClip._id} />
-          </>
-        )}
-      </dialog>
     </section>
   );
 }

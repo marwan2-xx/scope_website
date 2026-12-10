@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { CreatorAvatar, CreatorName } from './Creator.jsx';
 
-export default function ShortActions({ clip, onComments }) {
+export default function ShortActions({ clip, onComments, commentsOpen }) {
   const { user } = useAuth();
   const toast = useToast();
   const [likes, setLikes] = useState(null);
@@ -73,7 +73,9 @@ export default function ShortActions({ clip, onComments }) {
             Like{likes !== null && ` · ${likes.likes}`}
           </Link>
         )}
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onComments(clip)}>Comments</button>
+        <button id="short-comments-toggle" type="button" className="btn btn-ghost btn-sm"
+          aria-expanded={commentsOpen} aria-controls={commentsOpen ? 'shorts-comments-panel' : undefined}
+          onClick={onComments}>Comments</button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={share}>Share</button>
       </div>
       {shareLink && <input aria-label="Share link" readOnly value={shareLink} onFocus={(event) => event.target.select()} />}
