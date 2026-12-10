@@ -8,3 +8,5 @@ server/.obs-media/
 *.mp4
 *.log
 .DS_Store
+GEMINI.md
+AGENTS.md

@@ -23,12 +23,17 @@ function normalizeEdits(edits, duration) {
       edits.cuts.length > 20 || edits.captions.length > 50) {
     invalid('Use at most 20 cuts and 50 captions');
   }
+  const muteRanges = edits.muteRanges === undefined ? [] : edits.muteRanges;
+  if (!Array.isArray(muteRanges) || muteRanges.length > 50) {
+    invalid('Use at most 50 audio mute ranges');
+  }
   const range = (item) => {
     const { start, end } = item || {};
-    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > duration + 0.05 || end - start < 0.05) {
+    const boundedEnd = Math.min(end, duration);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > duration + 0.05 || boundedEnd - start < 0.05) {
       invalid('Each range must be within the original video and at least 0.05 seconds long');
     }
-    return { start, end: Math.min(end, duration) };
+    return { start, end: boundedEnd };
   };
   const cuts = edits.cuts.map(range).sort((a, b) => a.start - b.start);
   if (cuts.some((cut, index) => index > 0 && cut.start < cuts[index - 1].end)) {
@@ -50,7 +55,10 @@ function normalizeEdits(edits, duration) {
   if (remainingRanges(cuts, duration).reduce((total, { start, end }) => total + end - start, 0) < Math.min(0.1, duration)) {
     invalid('Leave at least 0.1 seconds of video');
   }
-  return { cuts, captions, border: { size, color: size ? color.toLowerCase() : '#000000' } };
+  return {
+    cuts, captions, border: { size, color: size ? color.toLowerCase() : '#000000' },
+    ...(muteRanges.length ? { muteRanges: muteRanges.map(range) } : {}),
+  };
 }
 
 function remainingRanges(cuts, duration) {
@@ -76,7 +84,7 @@ function runFfmpeg(args, cwd) {
 
 async function renderEdits(input, directory, edits) {
   const { duration, audio } = await readSource(input);
-  const { cuts, captions, border } = normalizeEdits(edits, duration);
+  const { cuts, captions, border, muteRanges = [] } = normalizeEdits(edits, duration);
   const ranges = remainingRanges(cuts, duration);
   const video = ['setpts=PTS-STARTPTS', 'scale=ceil(iw/2)*2:ceil(ih/2)*2'];
   if (border.size) {
@@ -100,7 +108,10 @@ async function renderEdits(input, directory, edits) {
   if (audio) {
     const outputs = ranges.map((_, i) => `[asrc${i}]`).join('');
     const split = ranges.length > 1 ? `,asplit=${ranges.length}` : '';
-    graph.push(`[0:a]aresample=async=1:first_pts=0,apad${split}${outputs}`);
+    const muted = muteRanges.map(({ start, end }) => `gte(t,${start})*lt(t,${end})`).join('+');
+    // Evaluate every sample on the source timeline before cutting or joining segments.
+    const censor = muted ? `,aeval=exprs='if(${muted},0,val(ch))':channel_layout=same` : '';
+    graph.push(`[0:a]aresample=async=1:first_pts=0${censor},apad${split}${outputs}`);
   }
   ranges.forEach(({ start, end }, i) => {
     const source = ranges.length > 1 ? `vsrc${i}` : 'source';

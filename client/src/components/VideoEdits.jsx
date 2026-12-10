@@ -3,7 +3,7 @@ import { fileUrl } from '../api.js';
 
 export const emptyVideoEdits = { cuts: [], captions: [], border: { size: 0, color: '#000000' } };
 
-function RangeList({ name, items, onChange, cursor, duration, limit }) {
+function RangeList({ name, title, items, onChange, cursor, duration, limit }) {
   const captions = name === 'Caption';
   const add = () => {
     const start = Number(Math.min(cursor, Math.max(0, duration - 0.1)).toFixed(3));
@@ -15,7 +15,7 @@ function RangeList({ name, items, onChange, cursor, duration, limit }) {
   };
   return (
     <fieldset className="edit-tools">
-      <legend>{captions ? 'Captions' : 'Cuts'}</legend>
+      <legend>{title}</legend>
       {items.map((item, index) => (
         <div className="edit-range" key={index}>
           {captions && (
@@ -50,13 +50,13 @@ function RangeList({ name, items, onChange, cursor, duration, limit }) {
 }
 
 function previewError(edits, duration) {
-  for (const [label, items] of [['Cuts', edits.cuts], ['Captions', edits.captions]]) {
+  for (const [label, items] of [['Cuts', edits.cuts], ['Captions', edits.captions], ['Audio mute ranges', edits.muteRanges || []]]) {
     const sorted = [...items].sort((a, b) => a.start - b.start);
     if (sorted.some(({ start, end }) => !Number.isFinite(start) || !Number.isFinite(end) ||
       start < 0 || end > duration + 0.001 || end - start < 0.05)) {
       return `${label} need a start and end within the clip, at least 0.05 seconds apart.`;
     }
-    if (sorted.some((item, index) => index > 0 && item.start < sorted[index - 1].end)) {
+    if (label !== 'Audio mute ranges' && sorted.some((item, index) => index > 0 && item.start < sorted[index - 1].end)) {
       return `${label} cannot overlap.`;
     }
   }
@@ -75,6 +75,7 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
   const [shortSide, setShortSide] = useState(0);
   const { cuts, captions, border } = edits;
   const caption = previewApplied && appliedEdits.captions.find(({ start, end }) => cursor >= start && cursor < end);
+  const isCensored = (time) => appliedEdits.muteRanges?.some(({ start, end }) => time >= start && time < end);
   const update = (field) => (value) => {
     setError('');
     onChange({ ...edits, [field]: value });
@@ -96,19 +97,37 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
   useEffect(() => {
     const player = video.current;
     let frame;
+    let mutedBeforeCensor;
+    const syncAudio = () => {
+      if (previewApplied && isCensored(player.currentTime)) {
+        mutedBeforeCensor ??= player.muted;
+        if (!player.muted) player.muted = true;
+      } else if (mutedBeforeCensor !== undefined) {
+        player.muted = mutedBeforeCensor;
+        mutedBeforeCensor = undefined;
+      }
+    };
     const tick = () => {
       const cut = previewApplied && !player.seeking && appliedEdits.cuts.find(({ start, end }) =>
         player.currentTime >= start && player.currentTime < end);
       if (cut) player.currentTime = Math.min(cut.end, player.duration);
+      syncAudio();
       setCursor(player.currentTime);
       if (!player.paused && !player.ended) frame = requestAnimationFrame(tick);
     };
     const start = () => { cancelAnimationFrame(frame); tick(); };
     player.addEventListener('play', start);
+    player.addEventListener('seeking', syncAudio);
+    player.addEventListener('timeupdate', syncAudio);
+    player.addEventListener('volumechange', syncAudio);
     start();
     return () => {
       player.removeEventListener('play', start);
+      player.removeEventListener('seeking', syncAudio);
+      player.removeEventListener('timeupdate', syncAudio);
+      player.removeEventListener('volumechange', syncAudio);
       cancelAnimationFrame(frame);
+      if (mutedBeforeCensor !== undefined) player.muted = mutedBeforeCensor;
     };
   }, [previewApplied, appliedEdits]);
 
@@ -145,15 +164,19 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
         </div>
       </div>
       <div className="row between">
-        <span className="muted">{previewApplied ? 'Applied preview' : 'Original video'} · {cursor.toFixed(2)}s / {duration.toFixed(2)}s</span>
+        <span className="muted">{previewApplied ? 'Applied preview' : 'Original video'} · {cursor.toFixed(2)}s / {duration.toFixed(2)}s
+          {previewApplied && isCensored(cursor) && ' · Audio censored'}
+        </span>
         {previewApplied && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPreviewApplied(false)}>Show original</button>
         )}
       </div>
       <p className="muted">Use the player to find a moment, then set the start or end from the playhead. Times refer to the original video.</p>
       <fieldset className="edit-tools" disabled={disabled}>
-        <RangeList name="Cut" items={cuts} onChange={update('cuts')} cursor={cursor} duration={duration} limit={20} />
-        <RangeList name="Caption" items={captions} onChange={update('captions')} cursor={cursor} duration={duration} limit={50} />
+        <RangeList name="Cut" title="Cuts" items={cuts} onChange={update('cuts')} cursor={cursor} duration={duration} limit={20} />
+        <RangeList name="Caption" title="Captions" items={captions} onChange={update('captions')} cursor={cursor} duration={duration} limit={50} />
+        <RangeList name="Mute range" title="Audio censorship" items={edits.muteRanges || []}
+          onChange={update('muteRanges')} cursor={cursor} duration={duration} limit={50} />
         <fieldset className="edit-tools">
           <legend>Border</legend>
           <label>Thickness ({border.size}% of the shorter side)

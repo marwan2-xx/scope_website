@@ -18,9 +18,9 @@ async function renderClipEdit({ clipId, editRevision }) {
   let temporary;
   try {
     const original = path.join(serverRoot, clip.originalFile.replace(/^\//, ''));
-    const { cuts, captions, border } = clip.videoEdits;
+    const { cuts, captions, border, muteRanges = [] } = clip.videoEdits;
     let inputPath = original;
-    if (cuts.length || captions.length || border.size) {
+    if (cuts.length || captions.length || border.size || muteRanges.length) {
       temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'scope-edit-'));
       inputPath = await renderEdits(original, temporary, clip.videoEdits);
     }
