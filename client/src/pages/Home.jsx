@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import ClipCard from '../components/ClipCard.jsx';
+import LiveCreators from '../components/LiveCreators.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSearchParams } from 'react-router-dom';
 import { ESPORTS_GAMES } from '../components/GameField.jsx';
@@ -52,6 +53,7 @@ export default function Home() {
         <p className="muted">Watch and share the best gameplay clips from the community.</p>
       </section>
 
+      <LiveCreators />
       <div className="toolbar">
         <input type="search" className="grow" placeholder="Search clips by title or game"
           value={search} onChange={(e) => updateParam('q', e.target.value, true)} aria-label="Search clips" />
