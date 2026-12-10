@@ -1,14 +1,45 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import Logo from './Logo.jsx';
+import { fileUrl } from '../api.js';
+
+const PROFILE_LINKS = [
+  ['/profile/edit', 'Edit Profile'],
+  ['/live', 'Live'],
+  ['/my-clips', 'My Clips'],
+  ['/profile/preferences', 'Content Preferences'],
+];
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profile = useRef(null);
+  const profileButton = useRef(null);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    const closeOutside = (event) => {
+      if (!profile.current?.contains(event.target)) setProfileOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key !== 'Escape') return;
+      setProfileOpen(false);
+      profileButton.current?.focus();
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [profileOpen]);
 
   const handleLogout = async () => {
+    setProfileOpen(false);
     await logout();
     toast.success('Logged out');
     navigate('/');
@@ -25,7 +56,26 @@ export default function Navbar() {
             <>
               <NavLink to="/my-clips">My clips</NavLink>
               <Link to="/upload" className="btn btn-primary btn-sm">Upload clip</Link>
-              <span className="nav-user" title={user.email}>{user.username}</span>
+              <div className="nav-profile" ref={profile}>
+                <button ref={profileButton} type="button" className="btn btn-ghost btn-sm profile-toggle"
+                  aria-label={`Profile for ${user.username}`} aria-expanded={profileOpen}
+                  aria-controls={profileOpen ? 'profile-panel' : undefined}
+                  onClick={() => setProfileOpen((open) => !open)}>
+                  <span className="profile-initial" aria-hidden="true">
+                    {user.username.slice(0, 1).toUpperCase()}
+                    {user.avatarUrl && <img key={user.avatarUrl} src={fileUrl(user.avatarUrl)} alt=""
+                      onError={(event) => { event.currentTarget.hidden = true; }} />}
+                  </span>
+                  <span className="nav-user">{user.username}</span>
+                </button>
+                {profileOpen && (
+                  <div id="profile-panel" className="profile-panel">
+                    {PROFILE_LINKS.map(([to, label]) => (
+                      <NavLink key={to} to={to} onClick={() => setProfileOpen(false)}>{label}</NavLink>
+                    ))}
+                  </div>
+                )}
+              </div>
               <button className="btn btn-ghost btn-sm" onClick={handleLogout}>Log out</button>
             </>
           ) : (

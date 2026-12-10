@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import ClipCard from '../components/ClipCard.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { Loading, ErrorBox, Empty } from '../components/States.jsx';
 
 export default function Home() {
+  const { user } = useAuth();
   const [q, setQ] = useState('');
   const [search, setSearch] = useState(''); // debounced copy of q
   const [game, setGame] = useState('');
-  const [sort, setSort] = useState('newest');
+  const [sortOverride, setSort] = useState(null);
+  const sort = sortOverride ?? user?.clipSort ?? 'newest';
   const [page, setPage] = useState(1);
   const [data, setData] = useState({ clips: [], pages: 0, total: 0 });
   const [loading, setLoading] = useState(true);

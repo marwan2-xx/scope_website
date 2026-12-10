@@ -10,6 +10,7 @@ import EditClip from './pages/EditClip.jsx';
 import MyClips from './pages/MyClips.jsx';
 import Live from './pages/Live.jsx';
 import NotFound from './pages/NotFound.jsx';
+import ProfileSettings from './pages/ProfileSettings.jsx';
 
 export default function App() {
   return (
@@ -25,6 +26,8 @@ export default function App() {
           <Route path="/live" element={<ProtectedRoute><Live /></ProtectedRoute>} />
           <Route path="/upload" element={<ProtectedRoute><Upload /></ProtectedRoute>} />
           <Route path="/my-clips" element={<ProtectedRoute><MyClips /></ProtectedRoute>} />
+          <Route path="/profile/edit" element={<ProtectedRoute><ProfileSettings key="profile" /></ProtectedRoute>} />
+          <Route path="/profile/preferences" element={<ProtectedRoute><ProfileSettings key="preferences" preferences /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

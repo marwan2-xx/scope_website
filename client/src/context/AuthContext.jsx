@@ -25,6 +25,16 @@ export function AuthProvider({ children }) {
 
   const login = (email, password) => authenticate('/auth/login', { email, password });
   const register = (username, email, password) => authenticate('/auth/register', { username, email, password });
+  const updateProfile = async (fields) => {
+    const { user: updated } = await api.patch('/auth/me', fields);
+    setUser((current) => current?.id === updated.id ? { ...updated, avatarUrl: current.avatarUrl } : current);
+  };
+  const updateAvatar = async (file) => {
+    const body = new FormData();
+    body.append('avatar', file);
+    const { user: updated } = await api.post('/auth/me/avatar', body);
+    setUser((current) => current?.id === updated.id ? { ...current, avatarUrl: updated.avatarUrl } : current);
+  };
 
   const logout = async () => {
     try { await api.post('/auth/logout'); } catch { /* token is dropped either way */ }
@@ -33,7 +43,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile, updateAvatar }}>
       {children}
     </AuthContext.Provider>
   );

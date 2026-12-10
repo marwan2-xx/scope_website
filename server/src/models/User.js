@@ -20,6 +20,7 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
     avatarUrl: { type: String, default: '' },
+    clipSort: { type: String, enum: ['newest', 'popular', 'oldest'], default: 'newest' },
   },
   { timestamps: true }
 );
