@@ -153,7 +153,7 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
       }
       if (beep.current) {
         beep.current.gain.gain.value = censored && !player.paused && !player.seeking && !player.ended && !mutedBeforeCensor
-          ? 0.18 * player.volume : 0;
+          ? (appliedEdits.beepVolume ?? 18) / 100 * player.volume : 0;
       }
     };
     const tick = () => {
@@ -279,8 +279,16 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
         <fieldset className="edit-tools" disabled={disabled} hidden={mode === 'details'}>
         {mode === 'cuts' && <RangeList name="Cut" items={cuts} onChange={update('cuts')} cursor={cursor} duration={duration} limit={20} />}
         {mode === 'captions' && <RangeList name="Caption" items={captions} onChange={update('captions')} cursor={cursor} duration={duration} limit={50} />}
-        {mode === 'audio' && <RangeList name="Beep range" items={edits.beepRanges ?? edits.muteRanges ?? []}
-          onChange={update('beepRanges')} cursor={cursor} duration={duration} limit={50} />}
+        {mode === 'audio' && (
+          <>
+            <label>Beep volume ({edits.beepVolume ?? 18}%)
+              <input type="range" min="0" max="100" value={edits.beepVolume ?? 18}
+                onChange={(event) => update('beepVolume')(event.target.valueAsNumber)} />
+            </label>
+            <RangeList name="Beep range" items={edits.beepRanges ?? edits.muteRanges ?? []}
+              onChange={update('beepRanges')} cursor={cursor} duration={duration} limit={50} />
+          </>
+        )}
         {mode === 'blur' && <>
         <RangeList name="Blur region" items={blurRegions}
           onChange={update('blurRegions')} cursor={cursor} duration={duration} limit={12}

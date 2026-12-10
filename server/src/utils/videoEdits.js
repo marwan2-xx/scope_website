@@ -24,6 +24,10 @@ function normalizeEdits(edits, duration) {
     invalid('Use at most 20 cuts and 50 captions');
   }
   const beepRanges = edits.beepRanges ?? edits.muteRanges ?? [];
+  const { beepVolume = 18 } = edits;
+  if (!Number.isInteger(beepVolume) || beepVolume < 0 || beepVolume > 100) {
+    invalid('Beep volume must be between 0 and 100 percent');
+  }
   if (!Array.isArray(beepRanges) || beepRanges.length > 50) {
     invalid('Use at most 50 audio beep ranges');
   }
@@ -60,6 +64,7 @@ function normalizeEdits(edits, duration) {
   return {
     cuts, captions, border: { size, color: size ? color.toLowerCase() : '#000000' },
     ...(beepRanges.length ? { beepRanges: beepRanges.map(range) } : {}),
+    ...(beepVolume !== 18 ? { beepVolume } : {}),
     ...(blurRegions.length ? { blurRegions: blurRegions.map((region) => {
       const timing = range(region);
       const { x, y, width, height } = region;
@@ -95,7 +100,7 @@ function runFfmpeg(args, cwd) {
 
 async function renderEdits(input, directory, edits) {
   const { duration, audio: hasSourceAudio } = await readSource(input);
-  const { cuts, captions, border, beepRanges = [], blurRegions = [] } = normalizeEdits(edits, duration);
+  const { cuts, captions, border, beepRanges = [], beepVolume = 18, blurRegions = [] } = normalizeEdits(edits, duration);
   const audio = hasSourceAudio || beepRanges.length > 0;
   const ranges = remainingRanges(cuts, duration);
   const graph = ['[0:v]setpts=PTS-STARTPTS,scale=ceil(iw/2)*2:ceil(ih/2)*2[base0]'];
@@ -130,7 +135,7 @@ async function renderEdits(input, directory, edits) {
     const split = ranges.length > 1 ? `,asplit=${ranges.length}` : '';
     const censored = beepRanges.map(({ start, end }) => `gte(t,${start})*lt(t,${end})`).join('+');
     // Evaluate every sample on the source timeline before cutting or joining segments.
-    const censor = censored ? `,aeval=exprs='if(${censored},0.18*sin(2*PI*1000*t),val(ch))':channel_layout=same` : '';
+    const censor = censored ? `,aeval=exprs='if(${censored},${beepVolume / 100}*sin(2*PI*1000*t),val(ch))':channel_layout=same` : '';
     const source = hasSourceAudio ? '[0:a]aresample=async=1:first_pts=0,apad' : 'anullsrc=r=48000:cl=stereo';
     graph.push(`${source}${censor}${split}${outputs}`);
   }
