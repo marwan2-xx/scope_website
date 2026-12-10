@@ -32,6 +32,7 @@ export default function App() {
           <Route path="/clips/:id" element={<Watch />} />
           <Route path="/clips/:id/edit" element={<ProtectedRoute><EditClip /></ProtectedRoute>} />
           <Route path="/live" element={<ProtectedRoute><Live /></ProtectedRoute>} />
+          <Route path="/live/:streamId" element={<ProtectedRoute><Live /></ProtectedRoute>} />
           <Route path="/upload" element={<ProtectedRoute><Upload /></ProtectedRoute>} />
           <Route path="/my-clips" element={<ProtectedRoute><MyClips /></ProtectedRoute>} />
           <Route path="/creator/analytics" element={<ProtectedRoute><CreatorAnalytics /></ProtectedRoute>} />

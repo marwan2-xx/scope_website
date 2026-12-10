@@ -13,11 +13,15 @@ function agoraCredentials() {
   return { appId, certificate };
 }
 
-function liveStreamQuery() {
-  return Stream.find({
+function liveStreamFilter() {
+  return {
     status: 'live',
     $or: [{ source: { $ne: 'obs' } }, { _id: { $in: localObs.readyIds() }, source: 'obs' }],
-  })
+  };
+}
+
+function liveStreamQuery() {
+  return Stream.find(liveStreamFilter())
     .sort({ startedAt: -1 })
     .limit(50);
 }
@@ -33,12 +37,18 @@ exports.listLiveCreators = asyncHandler(async (req, res) => {
     .populate('streamerId', 'username avatarUrl')
     .lean();
   const creators = new Map();
-  for (const { streamerId: creator, title } of streams) {
+  for (const { _id: streamId, streamerId: creator, title } of streams) {
     if (creator && !creators.has(String(creator._id))) {
-      creators.set(String(creator._id), { _id: creator._id, username: creator.username, avatarUrl: creator.avatarUrl, title });
+      creators.set(String(creator._id), { _id: creator._id, username: creator.username, avatarUrl: creator.avatarUrl, title, streamId });
     }
   }
   res.set('Cache-Control', 'no-store').json({ creators: [...creators.values()] });
+});
+
+exports.getLiveStream = asyncHandler(async (req, res) => {
+  const stream = await Stream.findOne({ ...liveStreamFilter(), _id: req.params.id }).select('source');
+  if (!stream) throw httpError(404, 'This stream is no longer live');
+  res.json({ stream });
 });
 
 exports.listOwnObsStreams = asyncHandler(async (req, res) => {

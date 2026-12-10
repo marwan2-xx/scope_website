@@ -34,7 +34,7 @@ export default function LiveCreators() {
       <ul className="live-creator-list">
         {creators.map((creator) => (
           <li key={creator._id}>
-            <Link className="live-creator-card" to={`/users/${creator._id}`}>
+            <Link className="live-creator-card" to={`/live/${creator.streamId}`}>
               <CreatorAvatar creator={creator} />
               <span className="live-creator-text">
                 <strong>{creator.username}</strong>
