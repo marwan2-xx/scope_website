@@ -1,6 +1,6 @@
 const path = require('path');
 const fs = require('fs/promises');
-const ffmpeg = require('fluent-ffmpeg');
+const { ffmpeg } = require('./ffmpegTools');
 
 // Quality ladder. Only rungs that are NOT taller than the source are produced (no upscaling).
 const LADDER = [

@@ -2,7 +2,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const { spawn } = require('node:child_process');
 const { promisify } = require('node:util');
-const ffmpeg = require('fluent-ffmpeg');
+const { ffmpeg, ffmpegPath } = require('./ffmpegTools');
 const httpError = require('./httpError');
 
 const probe = promisify(ffmpeg.ffprobe);
@@ -90,7 +90,7 @@ function remainingRanges(cuts, duration) {
 
 function runFfmpeg(args, cwd) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.env.FFMPEG_PATH || 'ffmpeg', args, { cwd, windowsHide: true });
+    const child = spawn(ffmpegPath, args, { cwd, windowsHide: true });
     let stderr = '';
     child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-4000); });
     child.on('error', reject);
