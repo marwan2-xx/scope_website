@@ -2,8 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { fileUrl } from '../api.js';
 
 export const emptyVideoEdits = { cuts: [], captions: [], border: { size: 0, color: '#000000' } };
+const EDIT_MODES = [
+  ['details', 'Details'], ['cuts', 'Cuts'], ['captions', 'Captions'],
+  ['audio', 'Audio censorship'], ['blur', 'Blur'], ['border', 'Border'],
+];
 
-function RangeList({ name, title, items, onChange, cursor, duration, limit, region, onSelect }) {
+function RangeList({ name, items, onChange, cursor, duration, limit, region, onSelect }) {
   const captions = name === 'Caption';
   const add = () => {
     const start = Number(Math.min(cursor, Math.max(0, duration - 0.1)).toFixed(3));
@@ -16,7 +20,9 @@ function RangeList({ name, title, items, onChange, cursor, duration, limit, regi
   };
   return (
     <fieldset className="edit-tools">
-      <legend>{title}</legend>
+      <button type="button" className="btn btn-ghost" onClick={add} disabled={!duration || items.length >= limit}>
+        Add {name.toLowerCase()} at playhead
+      </button>
       {items.map((item, index) => (
         <div className="edit-range" key={index}>
           {region && (
@@ -51,9 +57,6 @@ function RangeList({ name, title, items, onChange, cursor, duration, limit, regi
             }}>Remove</button>
         </div>
       ))}
-      <button type="button" className="btn btn-ghost" onClick={add} disabled={!duration || items.length >= limit}>
-        Add {name.toLowerCase()} at playhead
-      </button>
     </fieldset>
   );
 }
@@ -78,7 +81,7 @@ function previewError(edits, duration) {
   return '';
 }
 
-export default function VideoEdits({ source, edits, appliedEdits, onChange, onApply, hasUnappliedEdits, disabled }) {
+export default function VideoEdits({ source, edits, appliedEdits, onChange, onApply, hasUnappliedEdits, disabled, details }) {
   const video = useRef(null);
   const beep = useRef(null);
   const [duration, setDuration] = useState(0);
@@ -87,6 +90,7 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
   const [error, setError] = useState('');
   const [shortSide, setShortSide] = useState(0);
   const [selectedBlur, setSelectedBlur] = useState(null);
+  const [mode, setMode] = useState('details');
   const { cuts, captions, border } = edits;
   const blurRegions = edits.blurRegions || [];
   const blurBox = blurRegions[selectedBlur];
@@ -210,8 +214,8 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
   };
 
   return (
-    <div className="video-editing">
-      <h2>Video edits</h2>
+    <div className="clip-editor-workspace">
+      <section className="panel video-editing" aria-label="Video preview">
       <div className="edit-preview">
         <video ref={video} controls playsInline preload="metadata" src={fileUrl(source)}
           aria-label="Clip preview" onTimeUpdate={(event) => setCursor(event.currentTarget.currentTime)}
@@ -223,7 +227,7 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
         {activeBlur.map((box, index) => (
           <div key={index} className="edit-blur-box" style={blurStyle(box)} aria-hidden="true" />
         ))}
-        {!previewApplied && blurBox && (
+        {!previewApplied && mode === 'blur' && blurBox && (
           <div className="edit-blur-box edit-blur-selected" style={blurStyle(blurBox)} aria-hidden="true" />
         )}
         <div className="edit-preview-overlay" aria-hidden="true"
@@ -233,7 +237,7 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
           {caption?.text && <span>{caption.text}</span>}
         </div>
       </div>
-      <div className="row between">
+      <div className="row clip-preview-status">
         <span className="muted">{previewApplied ? 'Applied preview' : 'Original video'} · {cursor.toFixed(2)}s / {duration.toFixed(2)}s
           {previewApplied && isCensored(cursor) && ' · Audio censored'}
         </span>
@@ -241,13 +245,40 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPreviewApplied(false)}>Show original</button>
         )}
       </div>
-      <p className="muted">Use the player to find a moment, then set the start or end from the playhead. Times refer to the original video.</p>
-      <fieldset className="edit-tools" disabled={disabled}>
-        <RangeList name="Cut" title="Cuts" items={cuts} onChange={update('cuts')} cursor={cursor} duration={duration} limit={20} />
-        <RangeList name="Caption" title="Captions" items={captions} onChange={update('captions')} cursor={cursor} duration={duration} limit={50} />
-        <RangeList name="Beep range" title="Audio censorship" items={edits.beepRanges ?? edits.muteRanges ?? []}
-          onChange={update('beepRanges')} cursor={cursor} duration={duration} limit={50} />
-        <RangeList name="Blur region" title="Timed blur" items={blurRegions}
+      {error && <div className="alert" role="alert">{error}</div>}
+      <div className="row">
+        <button type="button" className="btn btn-ghost" disabled={disabled || !duration} onClick={apply}>
+          Apply and preview
+        </button>
+        {hasUnappliedEdits && <span className="muted">Apply your changes before publishing.</span>}
+      </div>
+      </section>
+      <section className="panel clip-editor-controls" aria-label="Editing controls">
+        <div className="row clip-editor-modes" role="group" aria-label="Editing mode">
+          {EDIT_MODES.map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={mode === value}
+              className={`btn btn-sm ${mode === value ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setMode(value)}>{label}</button>
+          ))}
+        </div>
+        <div className="clip-mode-content">
+        <h2>{EDIT_MODES.find(([value]) => value === mode)[1]}</h2>
+        {['cuts', 'captions', 'audio', 'blur'].includes(mode) &&
+          <p className="muted small">Set start and end from the playhead. Times refer to the original video.</p>}
+        <div hidden={mode !== 'details'} onInvalidCapture={(event) => {
+          if (mode === 'details') return;
+          event.preventDefault();
+          const field = event.target;
+          setMode('details');
+          requestAnimationFrame(() => field.reportValidity());
+        }}>{details}</div>
+        <fieldset className="edit-tools" disabled={disabled} hidden={mode === 'details'}>
+        {mode === 'cuts' && <RangeList name="Cut" items={cuts} onChange={update('cuts')} cursor={cursor} duration={duration} limit={20} />}
+        {mode === 'captions' && <RangeList name="Caption" items={captions} onChange={update('captions')} cursor={cursor} duration={duration} limit={50} />}
+        {mode === 'audio' && <RangeList name="Beep range" items={edits.beepRanges ?? edits.muteRanges ?? []}
+          onChange={update('beepRanges')} cursor={cursor} duration={duration} limit={50} />}
+        {mode === 'blur' && <>
+        <RangeList name="Blur region" items={blurRegions}
           onChange={update('blurRegions')} cursor={cursor} duration={duration} limit={12}
           region={{ x: 40, y: 40, width: 20, height: 20 }} onSelect={positionBlur} />
         {blurBox && (
@@ -273,8 +304,9 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
             </div>
           </fieldset>
         )}
+        </>}
+        {mode === 'border' && (
         <fieldset className="edit-tools">
-          <legend>Border</legend>
           <label>Thickness ({border.size}% of the shorter side)
             <input type="range" min="0" max="20" value={border.size}
               onChange={(event) => update('border')({ ...border, size: event.target.valueAsNumber })} />
@@ -284,14 +316,10 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
               onChange={(event) => update('border')({ ...border, color: event.target.value })} />
           </label>
         </fieldset>
-      </fieldset>
-      {error && <div className="alert" role="alert">{error}</div>}
-      <div className="row">
-        <button type="button" className="btn btn-ghost" disabled={disabled || !duration} onClick={apply}>
-          Apply and preview
-        </button>
-        {hasUnappliedEdits && <span className="muted">Apply your changes before publishing.</span>}
-      </div>
+        )}
+        </fieldset>
+        </div>
+      </section>
     </div>
   );
 }
