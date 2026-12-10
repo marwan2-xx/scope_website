@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { fileUrl } from '../api.js';
+import useReveal from '../useReveal.js';
 
 export const emptyVideoEdits = { cuts: [], captions: [], border: { size: 0, color: '#000000' } };
 const EDIT_MODES = [
@@ -9,6 +10,7 @@ const EDIT_MODES = [
 
 function RangeList({ name, items, onChange, cursor, duration, limit, region, onSelect }) {
   const captions = name === 'Caption';
+  const ranges = useReveal(items.length);
   const add = () => {
     const start = Number(Math.min(cursor, Math.max(0, duration - 0.1)).toFixed(3));
     const end = Number(Math.min(duration, start + (captions ? 3 : 1)).toFixed(3));
@@ -19,7 +21,7 @@ function RangeList({ name, items, onChange, cursor, duration, limit, region, onS
     onChange(items.map((item, i) => i === index ? { ...item, [field]: value } : item));
   };
   return (
-    <fieldset className="edit-tools">
+    <fieldset className="edit-tools" ref={ranges}>
       <button type="button" className="btn btn-ghost" onClick={add} disabled={!duration || items.length >= limit}>
         Add {name.toLowerCase()} at playhead
       </button>
@@ -91,6 +93,8 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
   const [shortSide, setShortSide] = useState(0);
   const [selectedBlur, setSelectedBlur] = useState(null);
   const [mode, setMode] = useState('details');
+  const modeContent = useReveal(mode);
+  const previewStatus = useReveal(previewApplied);
   const { cuts, captions, border } = edits;
   const blurRegions = edits.blurRegions || [];
   const blurBox = blurRegions[selectedBlur];
@@ -237,7 +241,7 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
           {caption?.text && <span>{caption.text}</span>}
         </div>
       </div>
-      <div className="row clip-preview-status">
+      <div className="row clip-preview-status" ref={previewStatus}>
         <span className="muted">{previewApplied ? 'Applied preview' : 'Original video'} · {cursor.toFixed(2)}s / {duration.toFixed(2)}s
           {previewApplied && isCensored(cursor) && ' · Audio censored'}
         </span>
@@ -261,7 +265,7 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
               onClick={() => setMode(value)}>{label}</button>
           ))}
         </div>
-        <div className="clip-mode-content">
+        <div className="clip-mode-content" ref={modeContent}>
         <h2>{EDIT_MODES.find(([value]) => value === mode)[1]}</h2>
         {['cuts', 'captions', 'audio', 'blur'].includes(mode) &&
           <p className="muted small">Set start and end from the playhead. Times refer to the original video.</p>}

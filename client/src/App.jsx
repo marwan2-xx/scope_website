@@ -1,4 +1,5 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, useLocation } from 'react-router-dom';
+import useReveal from './useReveal.js';
 import Navbar from './components/Navbar.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Home from './pages/Home.jsx';
@@ -13,10 +14,12 @@ import NotFound from './pages/NotFound.jsx';
 import ProfileSettings from './pages/ProfileSettings.jsx';
 
 export default function App() {
+  const { pathname } = useLocation();
+  const page = useReveal(pathname);
   return (
     <>
       <Navbar />
-      <main className="container">
+      <main className="container" ref={page}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
