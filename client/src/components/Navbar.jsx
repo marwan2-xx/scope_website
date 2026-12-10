@@ -9,6 +9,7 @@ const PROFILE_LINKS = [
   ['/profile/edit', 'Edit Profile'],
   ['/live', 'Live'],
   ['/my-clips', 'My Clips'],
+  ['/creator/analytics', 'Creator Analytics'],
   ['/profile/preferences', 'Content Preferences'],
 ];
 

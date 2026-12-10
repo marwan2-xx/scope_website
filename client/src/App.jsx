@@ -5,6 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Home from './pages/Home.jsx';
 import Shorts from './pages/Shorts.jsx';
 import PublicProfile from './pages/PublicProfile.jsx';
+import CreatorAnalytics from './pages/CreatorAnalytics.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import Watch from './pages/Watch.jsx';
@@ -33,6 +34,7 @@ export default function App() {
           <Route path="/live" element={<ProtectedRoute><Live /></ProtectedRoute>} />
           <Route path="/upload" element={<ProtectedRoute><Upload /></ProtectedRoute>} />
           <Route path="/my-clips" element={<ProtectedRoute><MyClips /></ProtectedRoute>} />
+          <Route path="/creator/analytics" element={<ProtectedRoute><CreatorAnalytics /></ProtectedRoute>} />
           <Route path="/profile/edit" element={<ProtectedRoute><ProfileSettings key="profile" /></ProtectedRoute>} />
           <Route path="/profile/preferences" element={<ProtectedRoute><ProfileSettings key="preferences" preferences /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />

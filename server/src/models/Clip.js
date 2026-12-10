@@ -19,6 +19,7 @@ const clipSchema = new mongoose.Schema(
 );
 
 clipSchema.index({ createdAt: -1 });
+clipSchema.index({ uploader: 1, status: 1 });
 clipSchema.index({ title: 'text', game: 'text' });
 
 module.exports = mongoose.model('Clip', clipSchema);

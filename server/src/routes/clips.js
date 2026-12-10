@@ -4,9 +4,11 @@ const { protect } = require('../middleware/auth');
 const c = require('../controllers/clipController');
 const cc = require('../controllers/commentController');
 const likes = require('../controllers/clipLikeController');
+const { getCreatorAnalytics } = require('../controllers/creatorAnalyticsController');
 
 router.get('/', c.getClips);
 router.get('/mine', protect, c.getMyClips);
+router.get('/mine/analytics', protect, getCreatorAnalytics);
 router.get('/:id', c.getClip);
 router.post('/:id/views', c.recordView);
 router.get('/:id/likes', (req, res, next) => req.headers.authorization ? protect(req, res, next) : next(), likes.getLikes);
