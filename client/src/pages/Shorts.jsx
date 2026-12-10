@@ -5,9 +5,18 @@ import { ScopeMark } from '../components/Logo.jsx';
 import { Empty, ErrorBox, Loading } from '../components/States.jsx';
 import VideoPlayer from '../components/VideoPlayer.jsx';
 
+function scrollToClip(feed, index) {
+  const item = feed?.children[index];
+  if (!item) return false;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  feed.scrollTo({ top: item.offsetTop, behavior: reducedMotion ? 'auto' : 'smooth' });
+  return true;
+}
+
 export default function Shorts() {
   const feed = useRef(null);
   const viewed = useRef(new Set());
+  const waitingToAdvance = useRef(null);
   const [clips, setClips] = useState([]);
   const [active, setActive] = useState(0);
   const [page, setPage] = useState(1);
@@ -49,11 +58,22 @@ export default function Shorts() {
     return () => observer.disconnect();
   }, [clips.length]);
 
+  useEffect(() => {
+    const finished = waitingToAdvance.current;
+    if (finished === null) return;
+    if (finished !== active || scrollToClip(feed.current, active + 1) || (!hasMore && page === loadedPage)) {
+      waitingToAdvance.current = null;
+    }
+  }, [active, clips.length, hasMore, loadedPage, page]);
+
   const move = (offset) => {
-    const item = feed.current.children[active + offset];
-    if (!item) return;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    feed.current.scrollTo({ top: item.offsetTop, behavior: reducedMotion ? 'auto' : 'smooth' });
+    waitingToAdvance.current = null;
+    scrollToClip(feed.current, active + offset);
+  };
+  const advance = () => {
+    if (!scrollToClip(feed.current, active + 1) && (hasMore || page > loadedPage)) {
+      waitingToAdvance.current = active;
+    }
   };
   const recordView = (id) => {
     if (viewed.current.has(id)) return;
@@ -78,7 +98,7 @@ export default function Shorts() {
               <article key={clip._id} data-index={index} className="shorts-slide" aria-label={clip.title}>
                 <div className="shorts-frame">
                   {index === active
-                    ? <VideoPlayer clip={clip} autoPlay muted loop onFirstPlayback={() => recordView(clip._id)} />
+                    ? <VideoPlayer clip={clip} autoPlay onEnded={advance} onFirstPlayback={() => recordView(clip._id)} />
                     : <div className="shorts-placeholder"><ScopeMark /></div>}
                   <div className="shorts-caption">
                     <h1><Link to={`/clips/${clip._id}`}>{clip.title}</Link></h1>
