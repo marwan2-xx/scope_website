@@ -4,6 +4,7 @@ import { api, timeAgo } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { Loading, ErrorBox } from './States.jsx';
+import { CreatorName } from './Creator.jsx';
 
 export default function Comments({ clipId }) {
   const { user } = useAuth();
@@ -83,7 +84,7 @@ export default function Comments({ clipId }) {
             <li key={c._id} className="comment">
               <div className="avatar">{c.author?.username?.[0]?.toUpperCase() || '?'}</div>
               <div className="comment-main">
-                <p className="small"><strong>{c.author?.username || 'deleted user'}</strong>{' '}
+                <p className="small"><strong>{c.author?.username ? <CreatorName creator={c.author} /> : 'Deleted user'}</strong>{' '}
                   <span className="muted">{timeAgo(c.createdAt)}{c.updatedAt !== c.createdAt && ' (edited)'}</span></p>
                 {editingId === c._id ? (
                   <>

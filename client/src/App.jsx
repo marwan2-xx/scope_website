@@ -4,6 +4,7 @@ import Navbar from './components/Navbar.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Home from './pages/Home.jsx';
 import Shorts from './pages/Shorts.jsx';
+import PublicProfile from './pages/PublicProfile.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import Watch from './pages/Watch.jsx';
@@ -24,6 +25,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/shorts" element={<Shorts />} />
+          <Route path="/users/:id" element={<PublicProfile />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/clips/:id" element={<Watch />} />

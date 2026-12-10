@@ -4,6 +4,8 @@ import { api } from '../api.js';
 import { ScopeMark } from '../components/Logo.jsx';
 import { Empty, ErrorBox, Loading } from '../components/States.jsx';
 import VideoPlayer from '../components/VideoPlayer.jsx';
+import ShortActions from '../components/ShortActions.jsx';
+import Comments from '../components/Comments.jsx';
 
 function scrollToClip(feed, index) {
   const item = feed?.children[index];
@@ -17,6 +19,8 @@ export default function Shorts() {
   const feed = useRef(null);
   const viewed = useRef(new Set());
   const waitingToAdvance = useRef(null);
+  const commentsDialog = useRef(null);
+  const [commentsClip, setCommentsClip] = useState(null);
   const [clips, setClips] = useState([]);
   const [active, setActive] = useState(0);
   const [page, setPage] = useState(1);
@@ -59,18 +63,26 @@ export default function Shorts() {
   }, [clips.length]);
 
   useEffect(() => {
+    if (commentsClip && !commentsDialog.current.open) commentsDialog.current.showModal();
+  }, [commentsClip]);
+
+  useEffect(() => {
     const finished = waitingToAdvance.current;
-    if (finished === null) return;
+    if (finished === null || commentsClip) return;
     if (finished !== active || scrollToClip(feed.current, active + 1) || (!hasMore && page === loadedPage)) {
       waitingToAdvance.current = null;
     }
-  }, [active, clips.length, hasMore, loadedPage, page]);
+  }, [active, clips.length, hasMore, loadedPage, page, commentsClip]);
 
   const move = (offset) => {
     waitingToAdvance.current = null;
     scrollToClip(feed.current, active + offset);
   };
   const advance = () => {
+    if (commentsClip) {
+      waitingToAdvance.current = active;
+      return;
+    }
     if (!scrollToClip(feed.current, active + 1) && (hasMore || page > loadedPage)) {
       waitingToAdvance.current = active;
     }
@@ -102,9 +114,10 @@ export default function Shorts() {
                     : <div className="shorts-placeholder"><ScopeMark /></div>}
                   <div className="shorts-caption">
                     <h1><Link to={`/clips/${clip._id}`}>{clip.title}</Link></h1>
-                    <span>{[clip.uploader?.username, clip.game].filter(Boolean).join(' · ')}</span>
+                    {clip.game && <span>{clip.game}</span>}
                   </div>
                 </div>
+                {index === active && <ShortActions clip={clip} onComments={setCommentsClip} />}
               </article>
             ))}
           </div>
@@ -117,6 +130,18 @@ export default function Shorts() {
           {error && <div className="shorts-feedback"><ErrorBox message={error} onRetry={retryLoad} /></div>}
         </>
       )}
+      <dialog ref={commentsDialog} className="panel shorts-comments" aria-labelledby="shorts-comments-title"
+        onClose={() => setCommentsClip(null)}>
+        {commentsClip && (
+          <>
+            <div className="row between">
+              <h2 id="shorts-comments-title">{commentsClip.title}</h2>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => commentsDialog.current.close()}>Close</button>
+            </div>
+            <Comments key={commentsClip._id} clipId={commentsClip._id} />
+          </>
+        )}
+      </dialog>
     </section>
   );
 }

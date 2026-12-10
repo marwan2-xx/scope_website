@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { api, timeAgo } from '../api.js';
 import VideoPlayer from '../components/VideoPlayer.jsx';
 import Comments from '../components/Comments.jsx';
+import { CreatorName } from '../components/Creator.jsx';
 import { gameTagLink } from '../components/GameField.jsx';
 import { Loading, ErrorBox } from '../components/States.jsx';
 
@@ -40,7 +41,8 @@ export default function Watch() {
       <VideoPlayer key={clip._id} clip={clip} onFirstPlayback={recordView} />
       <h1 className="watch-title">{clip.title}</h1>
       <p className="muted">
-        {clip.uploader?.username} · {clip.views} {clip.views === 1 ? 'view' : 'views'} · {timeAgo(clip.createdAt)}
+        {clip.uploader?.username && <><CreatorName creator={clip.uploader} /> · </>}
+        {clip.views} {clip.views === 1 ? 'view' : 'views'} · {timeAgo(clip.createdAt)}
         {clip.game && <> · <Link to={gameTagLink(clip.game)} className="tag-inline">{clip.game}</Link></>}
       </p>
       {clip.description && <p className="description">{clip.description}</p>}

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { fileUrl, timeAgo } from '../api.js';
 import { gameTagLink } from './GameField.jsx';
 import { ScopeMark } from './Logo.jsx';
+import { CreatorName } from './Creator.jsx';
 
 function ClipThumbnail({ source }) {
   const [state, setState] = useState(source ? 'loading' : 'unavailable');
@@ -42,7 +43,7 @@ export default function ClipCard({ clip, children }) {
       <div className="card-body">
         <h3 className="card-title"><Link to={clipPath}>{clip.title}</Link></h3>
         <p className="muted small">
-          {clip.uploader?.username ? `${clip.uploader.username} · ` : ''}
+          {clip.uploader?.username && <><CreatorName creator={clip.uploader} /> · </>}
           {clip.views} {clip.views === 1 ? 'view' : 'views'} · {timeAgo(clip.createdAt)}
           {clip.game && <> · <Link to={gameTagLink(clip.game)} className="tag-inline">{clip.game}</Link></>}
         </p>
