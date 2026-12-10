@@ -108,6 +108,8 @@ textarea { resize: vertical; }
 .edit-time .btn { justify-self: start; }
 .edit-preview { position: relative; isolation: isolate; background: #000; justify-self: center; max-width: 100%; }
 .edit-preview video { display: block; max-width: 100%; max-height: 55vh; }
+.edit-blur-box { position: absolute; pointer-events: none; backdrop-filter: blur(14px); }
+.edit-blur-selected { outline: 2px solid var(--accent); outline-offset: -2px; }
 .edit-preview-overlay { position: absolute; inset: 0; pointer-events: none; display: grid; align-items: end; justify-items: center; padding: 0 8% max(3rem, 10%); }
 .edit-preview-overlay span { max-width: 100%; padding: 0.2em 0.4em; background: rgb(0 0 0 / 75%); color: white; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dropzone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 1.6rem 1rem; text-align: center; cursor: pointer; color: var(--muted); position: relative; }

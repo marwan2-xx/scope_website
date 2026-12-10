@@ -27,6 +27,8 @@ function normalizeEdits(edits, duration) {
   if (!Array.isArray(beepRanges) || beepRanges.length > 50) {
     invalid('Use at most 50 audio beep ranges');
   }
+  const blurRegions = edits.blurRegions === undefined ? [] : edits.blurRegions;
+  if (!Array.isArray(blurRegions) || blurRegions.length > 12) invalid('Use at most 12 blur regions');
   const range = (item) => {
     const { start, end } = item || {};
     const boundedEnd = Math.min(end, duration);
@@ -58,6 +60,15 @@ function normalizeEdits(edits, duration) {
   return {
     cuts, captions, border: { size, color: size ? color.toLowerCase() : '#000000' },
     ...(beepRanges.length ? { beepRanges: beepRanges.map(range) } : {}),
+    ...(blurRegions.length ? { blurRegions: blurRegions.map((region) => {
+      const timing = range(region);
+      const { x, y, width, height } = region;
+      if (![x, y, width, height].every(Number.isInteger) ||
+        x < 0 || y < 0 || width < 2 || height < 2 || x + width > 100 || y + height > 100) {
+        invalid('Keep each blur box within the video');
+      }
+      return { ...timing, x, y, width, height };
+    }) } : {}),
   };
 }
 
@@ -84,10 +95,18 @@ function runFfmpeg(args, cwd) {
 
 async function renderEdits(input, directory, edits) {
   const { duration, audio: hasSourceAudio } = await readSource(input);
-  const { cuts, captions, border, beepRanges = [] } = normalizeEdits(edits, duration);
+  const { cuts, captions, border, beepRanges = [], blurRegions = [] } = normalizeEdits(edits, duration);
   const audio = hasSourceAudio || beepRanges.length > 0;
   const ranges = remainingRanges(cuts, duration);
-  const video = ['setpts=PTS-STARTPTS', 'scale=ceil(iw/2)*2:ceil(ih/2)*2'];
+  const graph = ['[0:v]setpts=PTS-STARTPTS,scale=ceil(iw/2)*2:ceil(ih/2)*2[base0]'];
+  for (const [index, { start, end, x, y, width, height }] of blurRegions.entries()) {
+    graph.push(
+      `[base${index}]split[keep${index}][crop${index}]`,
+      `[crop${index}]crop=w=max(2\\,trunc(iw*${width}/200)*2):h=max(2\\,trunc(ih*${height}/200)*2):x=trunc(iw*${x}/200)*2:y=trunc(ih*${y}/200)*2,gblur=sigma=18[blur${index}]`,
+      `[keep${index}][blur${index}]overlay=x=trunc(W*${x}/200)*2:y=trunc(H*${y}/200)*2:enable='gte(t,${start})*lt(t,${end})'[base${index + 1}]`
+    );
+  }
+  const video = [];
   if (border.size) {
     video.push(`drawbox=x=0:y=0:w=iw:h=ih:color=0x${border.color.slice(1)}:t=min(iw\\,ih)*${border.size / 100}`);
   }
@@ -102,7 +121,7 @@ async function renderEdits(input, directory, edits) {
     video.push(`drawtext=textfile=${filename}${fontOption}:expansion=none:fontcolor=white:fontsize=min(h/18\\,w/${Math.max(18, [...caption.text].length)}):box=1:boxcolor=black@0.75:boxborderw=6:x=(w-tw)/2:y=h-th-h*0.10:enable='gte(t,${caption.start})*lt(t,${caption.end})'`);
   }
 
-  const graph = [`[0:v]${video.join(',')}[source]`];
+  graph.push(`[base${blurRegions.length}]${video.join(',') || 'null'}[source]`);
   if (ranges.length > 1) {
     graph.push(`[source]split=${ranges.length}${ranges.map((_, i) => `[vsrc${i}]`).join('')}`);
   }

@@ -3,12 +3,13 @@ import { fileUrl } from '../api.js';
 
 export const emptyVideoEdits = { cuts: [], captions: [], border: { size: 0, color: '#000000' } };
 
-function RangeList({ name, title, items, onChange, cursor, duration, limit }) {
+function RangeList({ name, title, items, onChange, cursor, duration, limit, region, onSelect }) {
   const captions = name === 'Caption';
   const add = () => {
     const start = Number(Math.min(cursor, Math.max(0, duration - 0.1)).toFixed(3));
     const end = Number(Math.min(duration, start + (captions ? 3 : 1)).toFixed(3));
-    onChange([...items, captions ? { start, end, text: '' } : { start, end }]);
+    onChange([...items, { start, end, ...(captions ? { text: '' } : region) }]);
+    onSelect?.(items.length);
   };
   const update = (index, field, value) => {
     onChange(items.map((item, i) => i === index ? { ...item, [field]: value } : item));
@@ -18,6 +19,11 @@ function RangeList({ name, title, items, onChange, cursor, duration, limit }) {
       <legend>{title}</legend>
       {items.map((item, index) => (
         <div className="edit-range" key={index}>
+          {region && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => onSelect(index)}>
+              Position box {index + 1}
+            </button>
+          )}
           {captions && (
             <label>Caption {index + 1}
               <input value={item.text} maxLength={200} required
@@ -39,7 +45,10 @@ function RangeList({ name, title, items, onChange, cursor, duration, limit }) {
             </div>
           ))}
           <button type="button" className="btn btn-ghost" aria-label={`Remove ${name.toLowerCase()} ${index + 1}`}
-            onClick={() => onChange(items.filter((_, i) => i !== index))}>Remove</button>
+            onClick={() => {
+              onChange(items.filter((_, i) => i !== index));
+              onSelect?.(null);
+            }}>Remove</button>
         </div>
       ))}
       <button type="button" className="btn btn-ghost" onClick={add} disabled={!duration || items.length >= limit}>
@@ -50,13 +59,16 @@ function RangeList({ name, title, items, onChange, cursor, duration, limit }) {
 }
 
 function previewError(edits, duration) {
-  for (const [label, items] of [['Cuts', edits.cuts], ['Captions', edits.captions], ['Audio beep ranges', edits.beepRanges || []]]) {
+  for (const [label, items, allowOverlap] of [
+    ['Cuts', edits.cuts], ['Captions', edits.captions],
+    ['Audio beep ranges', edits.beepRanges || [], true], ['Blur regions', edits.blurRegions || [], true],
+  ]) {
     const sorted = [...items].sort((a, b) => a.start - b.start);
     if (sorted.some(({ start, end }) => !Number.isFinite(start) || !Number.isFinite(end) ||
       start < 0 || end > duration + 0.001 || end - start < 0.05)) {
       return `${label} need a start and end within the clip, at least 0.05 seconds apart.`;
     }
-    if (label !== 'Audio beep ranges' && sorted.some((item, index) => index > 0 && item.start < sorted[index - 1].end)) {
+    if (!allowOverlap && sorted.some((item, index) => index > 0 && item.start < sorted[index - 1].end)) {
       return `${label} cannot overlap.`;
     }
   }
@@ -74,13 +86,29 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
   const [previewApplied, setPreviewApplied] = useState(false);
   const [error, setError] = useState('');
   const [shortSide, setShortSide] = useState(0);
+  const [selectedBlur, setSelectedBlur] = useState(null);
   const { cuts, captions, border } = edits;
+  const blurRegions = edits.blurRegions || [];
+  const blurBox = blurRegions[selectedBlur];
+  const activeBlur = previewApplied
+    ? (appliedEdits.blurRegions || []).filter(({ start, end }) => cursor >= start && cursor < end)
+    : [];
   const caption = previewApplied && appliedEdits.captions.find(({ start, end }) => cursor >= start && cursor < end);
   const isCensored = (time) => appliedEdits.beepRanges?.some(({ start, end }) => time >= start && time < end);
   const update = (field) => (value) => {
     setError('');
     onChange({ ...edits, [field]: value });
   };
+  const positionBlur = (index) => {
+    setSelectedBlur(index);
+    if (index === null) return;
+    setPreviewApplied(false);
+    video.current.pause();
+    video.current.scrollIntoView({ block: 'nearest' });
+  };
+  const blurStyle = ({ x, y, width, height }) => ({
+    left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%`,
+  });
 
   useEffect(() => {
     return () => {
@@ -192,6 +220,12 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
             setDuration(player.duration);
             setShortSide(Math.min(player.clientWidth, player.clientHeight));
           }} />
+        {activeBlur.map((box, index) => (
+          <div key={index} className="edit-blur-box" style={blurStyle(box)} aria-hidden="true" />
+        ))}
+        {!previewApplied && blurBox && (
+          <div className="edit-blur-box edit-blur-selected" style={blurStyle(blurBox)} aria-hidden="true" />
+        )}
         <div className="edit-preview-overlay" aria-hidden="true"
           style={{ boxShadow: previewApplied
             ? `inset 0 0 0 ${shortSide * appliedEdits.border.size / 100}px ${appliedEdits.border.color}`
@@ -213,6 +247,32 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
         <RangeList name="Caption" title="Captions" items={captions} onChange={update('captions')} cursor={cursor} duration={duration} limit={50} />
         <RangeList name="Beep range" title="Audio censorship" items={edits.beepRanges ?? edits.muteRanges ?? []}
           onChange={update('beepRanges')} cursor={cursor} duration={duration} limit={50} />
+        <RangeList name="Blur region" title="Timed blur" items={blurRegions}
+          onChange={update('blurRegions')} cursor={cursor} duration={duration} limit={12}
+          region={{ x: 40, y: 40, width: 20, height: 20 }} onSelect={positionBlur} />
+        {blurBox && (
+          <fieldset className="edit-tools">
+            <legend>Position and size for blur box {selectedBlur + 1}</legend>
+            <div className="edit-range">
+              {[
+                ['x', 'Left', 0, 100 - blurBox.width],
+                ['y', 'Top', 0, 100 - blurBox.height],
+                ['width', 'Width', 2, 100 - blurBox.x],
+                ['height', 'Height', 2, 100 - blurBox.y],
+              ].map(([field, label, min, max]) => (
+                <label key={field}>{label} ({blurBox[field]}%)
+                  <input type="range" min={min} max={max} value={blurBox[field]}
+                    onChange={(event) => {
+                      setPreviewApplied(false);
+                      const value = event.target.valueAsNumber;
+                      update('blurRegions')(blurRegions.map((box, index) =>
+                        index === selectedBlur ? { ...box, [field]: value } : box));
+                    }} />
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <fieldset className="edit-tools">
           <legend>Border</legend>
           <label>Thickness ({border.size}% of the shorter side)
