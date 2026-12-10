@@ -19,6 +19,7 @@ export default function Navbar() {
       <div className="container navbar-inner">
         <Link to="/" className="brand"><Logo /></Link>
         <nav className="nav-links">
+          <NavLink to="/" end className="btn btn-primary btn-sm">Home</NavLink>
           <NavLink to="/live">Live</NavLink>
           {user ? (
             <>
