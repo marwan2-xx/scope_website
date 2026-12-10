@@ -73,10 +73,10 @@ export default function Navbar() {
                     {PROFILE_LINKS.map(([to, label]) => (
                       <NavLink key={to} to={to} onClick={() => setProfileOpen(false)}>{label}</NavLink>
                     ))}
+                    <button type="button" className="profile-logout" onClick={handleLogout}>Log out</button>
                   </div>
                 )}
               </div>
-              <button className="btn btn-ghost btn-sm" onClick={handleLogout}>Log out</button>
             </>
           ) : (
             <>

@@ -44,13 +44,14 @@ main.container:has(.live-layout) { width: calc(100% - 2 * var(--page-gutter)); }
 .nav-profile { position: relative; }
 .profile-toggle { gap: .45rem; max-width: 13rem; }
 .profile-toggle .nav-user { overflow: hidden; text-overflow: ellipsis; }
-.profile-initial { display: grid; place-items: center; flex: 0 0 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.profile-initial { display: grid; place-items: center; flex-shrink: 0; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .profile-initial { position: relative; overflow: hidden; }
 .profile-initial img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .profile-photo { width: 5rem; height: 5rem; font-size: 1.75rem; }
 .profile-panel { position: absolute; top: calc(100% + .65rem); right: 0; width: min(14rem, calc(100vw - 2rem)); padding: .4rem; background: var(--surface); border: 1px solid var(--border); border-top: 2px solid var(--accent); border-radius: var(--radius); box-shadow: 0 12px 30px rgb(0 0 0 / 40%); }
-.nav-links .profile-panel a { display: block; padding: .6rem .75rem; border-radius: 6px; color: var(--text); }
-.nav-links .profile-panel a:hover, .nav-links .profile-panel a.active { background: var(--surface-2); }
+.nav-links .profile-panel a, .profile-logout { display: block; padding: .6rem .75rem; border-radius: 6px; color: var(--text); }
+.nav-links .profile-panel a:hover, .nav-links .profile-panel a.active, .profile-logout:hover { background: var(--surface-2); }
+.profile-logout { width: 100%; margin-top: .25rem; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 
 /* buttons */
 .btn {
