@@ -4,7 +4,7 @@ import Hls from 'hls.js';
 import { fileUrl } from '../api.js';
 
 // Plays HLS (with a quality picker) when the clip has been transcoded, otherwise the original mp4.
-export default function VideoPlayer({ clip, onFirstPlayback }) {
+export default function VideoPlayer({ clip, onFirstPlayback, autoPlay = false, muted = false, loop = false }) {
   const ref = useRef(null);
   const hlsRef = useRef(null);
   const playbackStarted = useRef(false);
@@ -40,7 +40,7 @@ export default function VideoPlayer({ clip, onFirstPlayback }) {
 
   return (
     <div className="player">
-      <video ref={ref} controls playsInline onPlaying={() => {
+      <video ref={ref} controls playsInline autoPlay={autoPlay} muted={muted} loop={loop} onPlaying={() => {
         if (playbackStarted.current) return;
         playbackStarted.current = true;
         onFirstPlayback();

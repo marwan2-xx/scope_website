@@ -230,6 +230,38 @@ textarea { resize: vertical; }
 .quality select { width: auto; padding: .15rem .3rem; }
 .watch-title { margin: 1rem 0 .25rem; }
 .tag-inline { font-weight: 600; }
+
+/* Shorts feed */
+#root:has(.shorts-page) { height: 100dvh; display: flex; flex-direction: column; }
+#root:has(.shorts-page) > .navbar { flex: none; }
+main.container:has(.shorts-page) { flex: 1; min-height: 0; width: 100%; padding: 0; }
+.shorts-page { position: relative; height: 100%; }
+.shorts-feed {
+  position: relative; height: 100%; overflow-y: auto; overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory; container-type: size; scrollbar-width: none;
+}
+.shorts-feed:focus-visible { outline-offset: -3px; }
+.shorts-slide { height: 100%; display: grid; place-items: center; scroll-snap-align: start; scroll-snap-stop: always; }
+.shorts-frame {
+  position: relative; width: min(100%, 56.25cqh); height: 100%;
+  background: var(--surface); overflow: hidden;
+}
+.shorts-frame .player { height: 100%; border-radius: 0; }
+.shorts-frame video { width: 100%; height: 100%; max-height: none; object-fit: cover; object-position: center; }
+.shorts-frame .quality { top: auto; bottom: 3.25rem; }
+.shorts-placeholder { height: 100%; display: grid; place-items: center; color: var(--muted); }
+.shorts-caption {
+  position: absolute; inset: 0 0 auto; padding: .85rem 1rem 1.5rem; color: #fff;
+  background: linear-gradient(rgb(0 0 0 / 80%), transparent); pointer-events: none;
+}
+.shorts-caption h1 { margin: 0 0 .2rem; font-size: 1.15rem; overflow-wrap: anywhere; }
+.shorts-caption a { color: inherit; pointer-events: auto; }
+.shorts-caption span { font-size: .85rem; }
+.shorts-navigation { position: absolute; top: 50%; left: min(calc(50% + (100dvh - 3.75rem) * .28125 + 1rem), calc(100% - 3.5rem)); transform: translateY(-50%); display: grid; gap: .5rem; }
+.shorts-navigation .btn { background: var(--surface); }
+.shorts-feedback { position: absolute; bottom: 3.5rem; left: 50%; transform: translateX(-50%); width: min(25rem, 90%); background: var(--surface); border-radius: var(--radius); }
+.shorts-feedback .state { padding: .75rem; }
+
 .description { background: var(--surface); border-radius: var(--radius); padding: 1rem; white-space: pre-wrap; margin: 1rem 0; }
 
 /* comments */

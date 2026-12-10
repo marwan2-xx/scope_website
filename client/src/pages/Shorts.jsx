@@ -1,0 +1,102 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api } from '../api.js';
+import { ScopeMark } from '../components/Logo.jsx';
+import { Empty, ErrorBox, Loading } from '../components/States.jsx';
+import VideoPlayer from '../components/VideoPlayer.jsx';
+
+export default function Shorts() {
+  const feed = useRef(null);
+  const viewed = useRef(new Set());
+  const [clips, setClips] = useState([]);
+  const [active, setActive] = useState(0);
+  const [page, setPage] = useState(1);
+  const [loadedPage, setLoadedPage] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let current = true;
+    setError('');
+    api.get(`/clips?sort=newest&page=${page}&limit=12`)
+      .then((result) => {
+        if (!current) return;
+        setClips((existing) => {
+          const ids = new Set(existing.map((clip) => clip._id));
+          return [...existing, ...result.clips.filter((clip) => !ids.has(clip._id))];
+        });
+        setHasMore(page < result.pages);
+        setLoadedPage(page);
+      })
+      .catch((err) => { if (current) setError(err.message); });
+    return () => { current = false; };
+  }, [page, retry]);
+
+  useEffect(() => {
+    if (hasMore && page === loadedPage && active >= clips.length - 3) {
+      setPage(page + 1);
+    }
+  }, [active, clips.length, hasMore, loadedPage, page]);
+
+  useEffect(() => {
+    if (!feed.current) return;
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries.find((entry) => entry.intersectionRatio >= .65);
+      if (visible) setActive(Number(visible.target.dataset.index));
+    }, { root: feed.current, threshold: .65 });
+    for (const slide of feed.current.children) observer.observe(slide);
+    return () => observer.disconnect();
+  }, [clips.length]);
+
+  const move = (offset) => {
+    const item = feed.current.children[active + offset];
+    if (!item) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    feed.current.scrollTo({ top: item.offsetTop, behavior: reducedMotion ? 'auto' : 'smooth' });
+  };
+  const recordView = (id) => {
+    if (viewed.current.has(id)) return;
+    viewed.current.add(id);
+    api.post(`/clips/${id}/views`).catch(() => viewed.current.delete(id));
+  };
+  const retryLoad = () => setRetry((attempt) => attempt + 1);
+
+  return (
+    <section className="shorts-page" aria-label="Shorts">
+      {!clips.length && error && <ErrorBox message={error} onRetry={retryLoad} />}
+      {!clips.length && !error && (loadedPage ? <Empty title="No published clips yet" /> : <Loading label="Loading shorts…" />)}
+      {clips.length > 0 && (
+        <>
+          <div ref={feed} className="shorts-feed" role="region" tabIndex={0} aria-label="Scrollable shorts feed"
+            onKeyDown={(event) => {
+              if (event.target !== event.currentTarget || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+              event.preventDefault();
+              move(event.key === 'ArrowUp' ? -1 : 1);
+            }}>
+            {clips.map((clip, index) => (
+              <article key={clip._id} data-index={index} className="shorts-slide" aria-label={clip.title}>
+                <div className="shorts-frame">
+                  {index === active
+                    ? <VideoPlayer clip={clip} autoPlay muted loop onFirstPlayback={() => recordView(clip._id)} />
+                    : <div className="shorts-placeholder"><ScopeMark /></div>}
+                  <div className="shorts-caption">
+                    <h1><Link to={`/clips/${clip._id}`}>{clip.title}</Link></h1>
+                    <span>{[clip.uploader?.username, clip.game].filter(Boolean).join(' · ')}</span>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="shorts-navigation" aria-label="Shorts navigation">
+            <button type="button" className="btn btn-ghost" aria-label="Previous clip" disabled={active === 0}
+              onClick={() => move(-1)}>↑</button>
+            <button type="button" className="btn btn-ghost" aria-label="Next clip" disabled={active >= clips.length - 1}
+              onClick={() => move(1)}>↓</button>
+          </div>
+          {error && <div className="shorts-feedback"><ErrorBox message={error} onRetry={retryLoad} /></div>}
+        </>
+      )}
+    </section>
+  );
+}

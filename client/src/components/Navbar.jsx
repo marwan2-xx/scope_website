@@ -51,6 +51,7 @@ export default function Navbar() {
         <Link to="/" className="brand"><Logo /></Link>
         <nav className="nav-links">
           <NavLink to="/" end className="btn btn-primary btn-sm">Home</NavLink>
+          <NavLink to="/shorts" className="btn btn-ghost btn-sm">Shorts</NavLink>
           <NavLink to="/live">Live</NavLink>
           {user ? (
             <>
