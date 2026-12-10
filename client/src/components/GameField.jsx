@@ -3,7 +3,7 @@ import { useState } from 'react';
 const CUSTOM_GAME = '__custom_game__';
 
 // Esports Charts 2026 peak-viewership ranking, checked December 10, 2026.
-const ESPORTS_GAMES = [
+export const ESPORTS_GAMES = [
   'League of Legends',
   'Counter-Strike',
   'Call of Duty',
@@ -32,6 +32,13 @@ const ESPORTS_GAMES = [
   'Clash Royale',
   'Brawl Stars'
 ];
+
+export function gameTagLink(game) {
+  const tag = game.trim();
+  const listedGame = ESPORTS_GAMES.find((title) => title.toLowerCase() === tag.toLowerCase());
+  const query = new URLSearchParams(listedGame ? { game: listedGame } : { q: tag });
+  return `/?${query}`;
+}
 
 export default function GameField({ value, onChange, disabled }) {
   const [manual, setManual] = useState(() => Boolean(value) && !ESPORTS_GAMES.includes(value));

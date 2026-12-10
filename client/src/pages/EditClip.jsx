@@ -97,7 +97,6 @@ function ClipEditor({ id }) {
   return (
       <section className="form clip-editor">
         <div className="row clip-editor-header">
-        <Link to="/my-clips">My clips</Link>
         <h1>{clip.status === 'draft' ? 'Edit draft' : 'Edit clip'}</h1>
         {clip.editStatus === 'ready' && <Link to={`/clips/${id}`}>Watch published clip</Link>}
         </div>
