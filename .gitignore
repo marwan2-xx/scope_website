@@ -8,3 +8,4 @@ server/.obs-media/
 *.mp4
 *.log
 .DS_Store
+.codegraph/codegraph.db
