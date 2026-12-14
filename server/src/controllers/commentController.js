@@ -6,7 +6,7 @@ const asyncHandler = require('../utils/asyncHandler');
 // GET /api/clips/:clipId/comments?page=&limit=
 exports.getComments = asyncHandler(async (req, res) => {
   const { clipId } = req.params;
-  if (!(await Clip.exists({ _id: clipId }))) throw httpError(404, 'Clip not found');
+  if (!(await Clip.exists({ _id: clipId, status: 'ready' }))) throw httpError(404, 'Clip not found');
 
   const page = Math.max(parseInt(req.query.page) || 1, 1);
   const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 100);
@@ -26,7 +26,7 @@ exports.getComments = asyncHandler(async (req, res) => {
 // POST /api/clips/:clipId/comments   body: { text }
 exports.addComment = asyncHandler(async (req, res) => {
   const { clipId } = req.params;
-  if (!(await Clip.exists({ _id: clipId }))) throw httpError(404, 'Clip not found');
+  if (!(await Clip.exists({ _id: clipId, status: 'ready' }))) throw httpError(404, 'Clip not found');
 
   const { text } = req.body || {};
   const comment = await Comment.create({ text, clipId, author: req.user._id });
