@@ -116,7 +116,7 @@ export default function Shorts() {
                 aria-label={clip.title}>
                 <div className="shorts-frame">
                   {index === active
-                    ? <VideoPlayer clip={clip} autoPlay onEnded={advance} onFirstPlayback={() => recordView(clip._id)} />
+                        ? <VideoPlayer clip={clip} autoPlay blurBackdrop onEnded={advance} onFirstPlayback={() => recordView(clip._id)} />
                     : <div className="shorts-placeholder"><ScopeMark /></div>}
                   <div className="shorts-caption">
                     <h1><Link to={`/clips/${clip._id}`}>{clip.title}</Link></h1>

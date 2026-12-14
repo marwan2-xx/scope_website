@@ -4,9 +4,10 @@ import Hls from 'hls.js';
 import { fileUrl } from '../api.js';
 
 // Plays HLS (with a quality picker) when the clip has been transcoded, otherwise the original mp4.
-export default function VideoPlayer({ clip, onFirstPlayback, autoPlay = false, onEnded }) {
+export default function VideoPlayer({ clip, onFirstPlayback, autoPlay = false, onEnded , blurBackdrop = false}) {
   const ref = useRef(null);
   const hlsRef = useRef(null);
+  const backdropRef = useRef(null);
   const playbackStarted = useRef(false);
   const [levels, setLevels] = useState([]);     // heights, in hls.js level order (low -> high)
   const [selected, setSelected] = useState(-1); // -1 = auto
@@ -29,6 +30,33 @@ export default function VideoPlayer({ clip, onFirstPlayback, autoPlay = false, o
     video.src = fileUrl(clip.hlsMasterPlaylist || clip.originalFile);
   }, [clip.hlsMasterPlaylist, clip.originalFile]);
 
+    // Mirrors the current frame into a tiny canvas; CSS scales it up and blurs it.
+  useEffect(() => {
+    if (!blurBackdrop) return;
+    const video = ref.current;
+    const canvas = backdropRef.current;
+    const context = canvas.getContext('2d');
+    let request;
+    const draw = () => {
+      const { videoWidth: width, videoHeight: height } = video;
+      if (video.readyState >= 2 && width && height) {
+        const scale = Math.max(canvas.width / width, canvas.height / height);
+        context.drawImage(video, (canvas.width - width * scale) / 2, (canvas.height - height * scale) / 2,
+          width * scale, height * scale);
+      }
+      request = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(request);
+  }, [blurBackdrop]);
+
+  // Widest picture shown in Shorts. Wider clips have their sides cropped to this shape.
+  const fitShort = (event) => {
+    const video = event.currentTarget;
+    if (video.videoWidth && video.videoHeight) {
+      video.style.aspectRatio = Math.min(video.videoWidth / video.videoHeight, 4 / 3);
+    }
+  };
   const changeLevel = (e) => {
     const v = Number(e.target.value);
     setSelected(v);
@@ -40,7 +68,9 @@ export default function VideoPlayer({ clip, onFirstPlayback, autoPlay = false, o
 
   return (
     <div className="player">
-      <video ref={ref} controls playsInline autoPlay={autoPlay} onEnded={onEnded} onPlaying={() => {
+      {blurBackdrop && <canvas ref={backdropRef} className="player-backdrop" width="36" height="64" aria-hidden="true" />}
+      <video ref={ref} controls playsInline autoPlay={autoPlay} onEnded={onEnded}
+        onLoadedMetadata={blurBackdrop ? fitShort : undefined} onPlaying={() => {
         if (playbackStarted.current) return;
         playbackStarted.current = true;
         onFirstPlayback();
