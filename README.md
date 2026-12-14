@@ -1,4 +1,40 @@
-# scope_website
+# Scope
+
+Scope is a MERN web application for sharing gameplay highlights and livestreams. Viewers can search and filter clips, watch the Shorts feed, and comment or react. Creators can upload MP4 drafts, edit and publish clips, manage their library, track engagement, and broadcast from a browser or OBS. Admins can moderate clips across the platform.
+
+## Local setup
+
+Install a current Node.js LTS release with npm, MongoDB, Redis, and FFmpeg with FFprobe. Start MongoDB and Redis before starting Scope. OBS Studio is required only for OBS broadcasts. Browser broadcasts require Agora project credentials.
+
+From the repository root, install the three locked dependency sets:
+
+```sh
+npm ci
+npm --prefix server ci
+npm --prefix client ci
+```
+
+Copy `server/.env.example` to `server/.env` and `client/.env.example` to `client/.env`. Set `MONGO_URI` and `REDIS_HOST`/`REDIS_PORT` to your running services, and replace the example `JWT_SECRET` with a private random value. You can generate one with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. For browser streaming, set `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`. If you change the default URLs, keep `CLIENT_URL` and `VITE_API_URL` aligned with the actual frontend and API origins.
+
+Open two terminals from the repository root:
+
+```sh
+# Terminal 1
+npm --prefix server run dev
+
+# Terminal 2
+npm --prefix client run dev
+```
+
+Open http://localhost:5173. The API health check is http://localhost:5000/api/health. To build the frontend for release, run `npm --prefix client run build`.
+
+## Database design
+
+See [MongoDB collections, fields, and relationships](docs/database-design.md).
+
+## Team members
+
+Add the three team members’ names and actual contributions before submission.
 
 ## Content moderation
 

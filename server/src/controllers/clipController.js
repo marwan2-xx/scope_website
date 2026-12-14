@@ -88,16 +88,18 @@ exports.getMyClips = asyncHandler(async (req, res) => {
 
 // GET /api/clips/:id
 exports.getClip = asyncHandler(async (req, res) => {
-  const clip = await Clip.findById(req.params.id)
-    .populate('uploader', 'username avatarUrl');
-  if (!clip) throw httpError(404, 'Clip not found');
+  const clip = await Clip.findById(req.params.id);
+  if (!clip || (clip.status !== 'ready' && !(req.user && canModify(clip, req.user)))) {
+    throw httpError(404, 'Clip not found');
+  }
+  await clip.populate('uploader', 'username avatarUrl');
   res.json({ clip });
 });
 
 // POST /api/clips/:id/views
 exports.recordView = asyncHandler(async (req, res) => {
-  const clip = await Clip.findByIdAndUpdate(
-    req.params.id,
+  const clip = await Clip.findOneAndUpdate(
+    { _id: req.params.id, status: 'ready' },
     { $inc: { views: 1 } },
     { returnDocument: 'after' }
   ).select('views');

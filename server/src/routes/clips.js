@@ -10,7 +10,7 @@ router.get('/', c.getClips);
 router.get('/mine', protect, c.getMyClips);
 router.get('/mine/analytics', protect, getCreatorAnalytics);
 router.get('/moderation', protect, restrictTo('admin'), c.getModerationClips);
-router.get('/:id', c.getClip);
+router.get('/:id', (req, res, next) => req.headers.authorization ? protect(req, res, next) : next(), c.getClip);
 router.post('/:id/views', c.recordView);
 router.get('/:id/likes', (req, res, next) => req.headers.authorization ? protect(req, res, next) : next(), likes.getLikes);
 router.patch('/:id/likes', protect, likes.setLike);
