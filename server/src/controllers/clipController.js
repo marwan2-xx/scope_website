@@ -23,7 +23,7 @@ const removeFile = (urlPath) =>
     ? fs.unlink(path.join(__dirname, '..', '..', urlPath.replace(/^\//, ''))).catch(() => {})
     : Promise.resolve();
 
-const canModify = (clip, user) => clip.uploader.equals(user._id) || user.role === 'admin';
+const canModify = (clip, user) => user.role === 'admin' || clip.uploader?.equals(user._id);
 
 // POST /api/clips  (multipart: title, description, game, video)
 exports.createClip = asyncHandler(async (req, res) => {
@@ -48,12 +48,11 @@ exports.createClip = asyncHandler(async (req, res) => {
 });
 
 // GET /api/clips?q=&game=&sort=newest|oldest|popular&page=&limit=
-exports.getClips = asyncHandler(async (req, res) => {
+async function listClips(req, res, filter) {
   const { q, game, uploader, sort = 'newest' } = req.query;
   const page = Math.max(parseInt(req.query.page) || 1, 1);
   const limit = Math.min(Math.max(parseInt(req.query.limit) || 12, 1), 50);
 
-  const filter = { status: 'ready' };
   if (uploader !== undefined) {
     if (typeof uploader !== 'string' || !/^[\da-f]{24}$/i.test(uploader)) {
       throw httpError(400, 'Invalid uploader ID');
@@ -76,7 +75,10 @@ exports.getClips = asyncHandler(async (req, res) => {
   ]);
 
   res.json({ clips, page, pages: Math.ceil(total / limit), total });
-});
+}
+
+exports.getClips = asyncHandler((req, res) => listClips(req, res, { status: 'ready' }));
+exports.getModerationClips = asyncHandler((req, res) => listClips(req, res, {}));
 
 // GET /api/clips/mine
 exports.getMyClips = asyncHandler(async (req, res) => {

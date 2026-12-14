@@ -4,23 +4,23 @@ import { api, fileUrl } from '../api.js';
 import LiveActivity from '../components/LiveActivity.jsx';
 import { useParams } from 'react-router-dom';
 
-async function closeSession(session) {
+async function closeSession(session, onBroadcastChange) {
   session.stopPlayback?.();
   for (const track of session.tracks) track.close();
   await Promise.allSettled([
     session.client?.leave(),
     session.host && session.source !== 'obs' && session.streamId
-      ? api.post(`/streams/${session.streamId}/end`)
+      ? api.post(`/streams/${session.streamId}/end`).then(onBroadcastChange)
       : undefined,
   ]);
 }
 
-export default function Live() {
+export default function Live({ onBroadcastChange }) {
   const { streamId } = useParams();
-  return <LiveRoom key={streamId || 'browse'} streamId={streamId} />;
+  return <LiveRoom key={streamId || 'browse'} streamId={streamId} onBroadcastChange={onBroadcastChange} />;
 }
 
-function LiveRoom({ streamId }) {
+function LiveRoom({ streamId, onBroadcastChange }) {
   const active = useRef(null);
   const video = useRef(null);
   const [streams, setStreams] = useState([]);
@@ -76,7 +76,7 @@ function LiveRoom({ streamId }) {
       mounted = false;
       const session = active.current;
       active.current = null;
-      if (session) void session.ready.finally(() => closeSession(session));
+      if (session) void session.ready.finally(() => closeSession(session, onBroadcastChange));
     };
   }, []);
 
@@ -149,6 +149,7 @@ function LiveRoom({ streamId }) {
       if (active.current !== session) return;
       session.tracks[1].play(video.current);
       await api.post(`/streams/${session.streamId}/start`);
+      onBroadcastChange();
     }
     if (active.current === session) setMode(session.host ? 'host' : 'viewer');
   }
@@ -224,7 +225,7 @@ function LiveRoom({ streamId }) {
     session.ready = connect(session, title.trim()).catch(async (err) => {
       if (active.current !== session) return;
       setError(err.message);
-      await closeSession(session);
+      await closeSession(session, onBroadcastChange);
       if (active.current === session) {
         active.current = null;
         setMode('idle');
@@ -237,6 +238,7 @@ function LiveRoom({ streamId }) {
     setError('');
     setMode('obs-starting');
     session.ready = api.post(`/streams/${session.streamId}/start`).then(() => {
+      onBroadcastChange();
       if (active.current !== session) return;
       setMode('obs-live');
       return connectObsPreview(session);
@@ -282,8 +284,9 @@ function LiveRoom({ streamId }) {
     try {
       if (obsHost) {
         await api.post(`/streams/${session.streamId}/end`);
+        onBroadcastChange();
         session.stopPlayback?.();
-      } else await closeSession(session);
+      } else await closeSession(session, onBroadcastChange);
     } catch (err) {
       session.ending = false;
       setError(err.message);
