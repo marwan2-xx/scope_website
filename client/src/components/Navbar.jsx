@@ -107,6 +107,9 @@ export default function Navbar({ liveStatusRevision }) {
                     {PROFILE_LINKS.map(([to, label]) => (
                       <NavLink key={to} to={to} onClick={() => setProfileOpen(false)}>{label}</NavLink>
                     ))}
+                    {user.role === 'admin' && (
+                      <NavLink to="/moderation" onClick={() => setProfileOpen(false)}>Content moderation</NavLink>
+                    )}
                     <button type="button" className="profile-logout" onClick={handleLogout}>Log out</button>
                   </div>
                 )}

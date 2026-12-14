@@ -7,12 +7,12 @@ import { ErrorBox, Loading } from '../components/States.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 
-export default function EditClip() {
+export default function EditClip({ returnTo }) {
   const { id } = useParams();
-  return <ClipEditor key={id} id={id} />;
+  return <ClipEditor key={id} id={id} returnTo={returnTo} />;
 }
 
-function ClipEditor({ id }) {
+function ClipEditor({ id, returnTo }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
@@ -46,7 +46,7 @@ function ClipEditor({ id }) {
         const { clip } = await api.get(`/clips/${id}`);
         if (!active) return;
         if (clip.editStatus === 'ready') {
-          navigate(`/clips/${id}`, { replace: true });
+          navigate(returnTo ?? `/clips/${id}`, { replace: true });
           return;
         }
         setClip(clip);
@@ -59,7 +59,7 @@ function ClipEditor({ id }) {
     };
     timer = setTimeout(check, 2000);
     return () => { active = false; clearTimeout(timer); };
-  }, [id, navigate, rendering]);
+  }, [id, navigate, rendering, returnTo]);
 
   if (loadError) return <ErrorBox message={loadError} />;
   if (!clip) return <Loading label="Loading clip…" />;
@@ -87,7 +87,7 @@ function ClipEditor({ id }) {
         toast.success('Clip queued for publishing');
       } else {
         toast.success('Clip updated');
-        navigate(`/clips/${id}`, { replace: true });
+        navigate(returnTo ?? `/clips/${id}`, { replace: true });
       }
     } catch (error) {
       setSaveError(error.message);
@@ -106,7 +106,7 @@ function ClipEditor({ id }) {
         <ClipForm
           initial={clip}
           onSubmit={save}
-          onCancel={() => navigate(clip.status === 'draft' ? '/my-clips' : `/clips/${id}`, { replace: true })}
+          onCancel={() => navigate(returnTo ?? (clip.status === 'draft' ? '/my-clips' : `/clips/${id}`), { replace: true })}
           busy={saving || rendering}
           submitLabel={needsPublish ? 'Publish clip' : 'Save changes'}
           submitDisabled={hasUnappliedEdits}

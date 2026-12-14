@@ -1,5 +1,9 @@
 # scope_website
 
+## Content moderation
+
+Register the account through Scope, then run `npm run make-admin -- account@example.com` in the `server` directory against the intended database. Sign in again and choose **Content moderation** from the profile menu to search, edit, or delete clips from any creator.
+
 ## OBS streaming feature
 
 Run the Scope backend on the same machine as OBS. Put FFmpeg on your PATH, or set `FFMPEG_PATH` in `server/.env` to the full path to `ffmpeg.exe`. Scope uses that installation for OBS, clip transcoding, and clip editing, with `ffprobe.exe` from the same folder. Restart the backend after switching installations. The backend listens for OBS on `rtmp://localhost:1935/live` and serves HLS through the normal Scope API host.
