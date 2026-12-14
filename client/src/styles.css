@@ -41,6 +41,9 @@ main.container:has(.live-layout) { width: calc(100% - 2 * var(--page-gutter)); }
 .nav-links { display: flex; align-items: center; gap: 1rem; }
 .nav-links a:not(.btn) { color: var(--muted); }
 .nav-links a.active { color: var(--text); }
+.nav-live { display: inline-flex; align-items: center; gap: .35rem; }
+.nav-live-dot { width: .55rem; height: .55rem; border-radius: 50%; border: 1px solid currentColor; }
+.nav-live-dot.is-live { background: var(--danger); border-color: var(--danger); }
 .nav-user { color: var(--text); font-weight: 500; }
 .nav-profile { position: relative; }
 .profile-toggle { gap: .45rem; max-width: 13rem; }

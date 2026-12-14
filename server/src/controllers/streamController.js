@@ -31,6 +31,11 @@ exports.listStreams = asyncHandler(async (req, res) => {
   res.json({ streams });
 });
 
+exports.getOwnLiveStatus = asyncHandler(async (req, res) => {
+  const stream = await Stream.exists({ ...liveStreamFilter(), streamerId: req.user._id });
+  res.set('Cache-Control', 'no-store').json({ live: Boolean(stream) });
+});
+
 exports.listLiveCreators = asyncHandler(async (req, res) => {
   const streams = await liveStreamQuery()
     .select('streamerId title')

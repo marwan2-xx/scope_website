@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import useReveal from './useReveal.js';
 import Navbar from './components/Navbar.jsx';
@@ -19,9 +20,11 @@ import ProfileSettings from './pages/ProfileSettings.jsx';
 export default function App() {
   const { pathname } = useLocation();
   const page = useReveal(pathname);
+  const [liveStatusRevision, setLiveStatusRevision] = useState(0);
+  const refreshLiveStatus = useCallback(() => setLiveStatusRevision((revision) => revision + 1), []);
   return (
     <>
-      <Navbar />
+      <Navbar liveStatusRevision={liveStatusRevision} />
       <main className="container" ref={page}>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -31,8 +34,8 @@ export default function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/clips/:id" element={<Watch />} />
           <Route path="/clips/:id/edit" element={<ProtectedRoute><EditClip /></ProtectedRoute>} />
-          <Route path="/live" element={<ProtectedRoute><Live /></ProtectedRoute>} />
-          <Route path="/live/:streamId" element={<ProtectedRoute><Live /></ProtectedRoute>} />
+          <Route path="/live" element={<ProtectedRoute><Live onBroadcastChange={refreshLiveStatus} /></ProtectedRoute>} />
+          <Route path="/live/:streamId" element={<ProtectedRoute><Live onBroadcastChange={refreshLiveStatus} /></ProtectedRoute>} />
           <Route path="/upload" element={<ProtectedRoute><Upload /></ProtectedRoute>} />
           <Route path="/my-clips" element={<ProtectedRoute><MyClips /></ProtectedRoute>} />
           <Route path="/creator/analytics" element={<ProtectedRoute><CreatorAnalytics /></ProtectedRoute>} />

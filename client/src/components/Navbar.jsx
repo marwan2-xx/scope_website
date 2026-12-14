@@ -3,7 +3,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import Logo from './Logo.jsx';
-import { fileUrl } from '../api.js';
+import { api, fileUrl } from '../api.js';
 
 const PROFILE_LINKS = [
   ['/profile/edit', 'Edit Profile'],
@@ -13,13 +13,41 @@ const PROFILE_LINKS = [
   ['/profile/preferences', 'Content Preferences'],
 ];
 
-export default function Navbar() {
+export default function Navbar({ liveStatusRevision }) {
   const { user, logout } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [profileOpen, setProfileOpen] = useState(false);
   const profile = useRef(null);
   const profileButton = useRef(null);
+  const userId = user?.id;
+  const [broadcast, setBroadcast] = useState(null);
+  const live = broadcast?.userId === userId ? broadcast?.live : null;
+  const liveLabel = live === true ? 'You’re live' : live === false ? 'You’re offline' : 'Broadcast status unavailable';
+
+  useEffect(() => {
+    if (!userId) {
+      setBroadcast(null);
+      return;
+    }
+    let current = true;
+    let timer;
+    async function refresh() {
+      try {
+        const { live } = await api.get('/streams/mine/status');
+        if (current) setBroadcast({ userId, live });
+      } catch {
+        if (current) setBroadcast(null);
+      } finally {
+        if (current) timer = setTimeout(refresh, 10000);
+      }
+    }
+    void refresh();
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [userId, liveStatusRevision]);
 
   useEffect(() => {
     if (!profileOpen) return;
@@ -53,7 +81,11 @@ export default function Navbar() {
         <nav className="nav-links">
           <NavLink to="/" end className="btn btn-primary btn-sm">Home</NavLink>
           <NavLink to="/shorts" className="btn btn-ghost btn-sm">Shorts</NavLink>
-          <NavLink to="/live">Live</NavLink>
+          <NavLink to="/live" className="nav-live" aria-label={user ? `Live, ${liveLabel}` : undefined}
+            title={user ? liveLabel : undefined}>
+            Live
+            {user && <span aria-hidden="true" className={`nav-live-dot${live ? ' is-live' : ''}`} />}
+          </NavLink>
           {user ? (
             <>
               <NavLink to="/my-clips">My clips</NavLink>
