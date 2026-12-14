@@ -95,12 +95,12 @@ function ClipEditor({ id }) {
   };
 
   return (
-    <div className="auth-wrap">
-      <section className="panel form clip-editor">
-        <Link to="/my-clips">My clips</Link>
+      <section className="form clip-editor">
+        <div className="row clip-editor-header">
         <h1>{clip.status === 'draft' ? 'Edit draft' : 'Edit clip'}</h1>
-        {rendering && <p role="status">Preparing playback resolutions. You can leave this page while it finishes.</p>}
         {clip.editStatus === 'ready' && <Link to={`/clips/${id}`}>Watch published clip</Link>}
+        </div>
+        {rendering && <p role="status">Preparing playback resolutions. You can leave this page while it finishes.</p>}
         {clip.editStatus === 'failed' && <div className="alert" role="alert">Rendering failed. Publish again to retry.</div>}
         {saveError && <div className="alert" role="alert">{saveError}</div>}
         <ClipForm
@@ -111,13 +111,12 @@ function ClipEditor({ id }) {
           submitLabel={needsPublish ? 'Publish clip' : 'Save changes'}
           submitDisabled={hasUnappliedEdits}
         >
-          {clip.originalFile && (
+          {(details) => clip.originalFile ? (
             <VideoEdits source={clip.originalFile} edits={edits} appliedEdits={appliedEdits}
               onChange={setEdits} onApply={setAppliedEdits} hasUnappliedEdits={hasUnappliedEdits}
-              disabled={saving || rendering} />
-          )}
+              disabled={saving || rendering} details={details} />
+          ) : details}
         </ClipForm>
       </section>
-    </div>
   );
 }

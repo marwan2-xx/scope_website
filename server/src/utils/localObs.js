@@ -5,6 +5,7 @@ const { rm } = require('node:fs/promises');
 const path = require('node:path');
 const NodeMediaServer = require('node-media-server');
 const Stream = require('../models/Stream');
+const { ffmpegPath } = require('./ffmpegTools');
 
 const region = 'local';
 const root = path.join(__dirname, '../../.obs-media');
@@ -95,13 +96,16 @@ async function start() {
         return;
       }
       const input = `rtmp://127.0.0.1:${port}${session.streamPath}?sign=${sign(session.streamPath)}`;
-      const ffmpeg = spawn(process.env.FFMPEG_PATH || 'ffmpeg', [
+      const ffmpeg = spawn(ffmpegPath, [
         '-nostdin', '-loglevel', 'error', '-rw_timeout', '10000000', '-i', input,
         '-map', '0:v:0', '-map', '0:a:0?', '-c', 'copy', '-f', 'hls',
-        '-hls_time', '2', '-hls_list_size', '5', '-hls_start_number_source', 'epoch_us',
+        '-hls_time', '2', '-hls_list_size', '5', '-hls_start_number_source', 'epoch',
+        '-hls_segment_filename', path.join(output, 'index%d.ts'),
         '-hls_flags', 'delete_segments+temp_file', path.join(output, 'index.m3u8'),
-      ], { stdio: 'ignore', windowsHide: true });
+      ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
 
+      let diagnostic = '';
+      ffmpeg.stderr.on('data', (chunk) => { diagnostic = (diagnostic + chunk).slice(-3000); });
       entry.publisher = session;
       entry.packager = ffmpeg;
       entry.directory = output;
@@ -113,7 +117,9 @@ async function start() {
       ffmpeg.once('close', (code) => {
         if (entry.packager === ffmpeg) {
           entry.packager = null;
-          console.warn('OBS HLS packager stopped:', code);
+          const detail = diagnostic.split(/\r?\n/).filter((line) => line && !line.includes('rtmp://') &&
+            !line.includes(entry.key) && !line.includes('sign=')).join(' ').trim();
+          console.warn('OBS HLS packager stopped:', code, detail);
           session.socket.destroy();
         }
         void rm(output, { recursive: true, force: true }).catch((err) => {

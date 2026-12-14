@@ -2,7 +2,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const { spawn } = require('node:child_process');
 const { promisify } = require('node:util');
-const ffmpeg = require('fluent-ffmpeg');
+const { ffmpeg, ffmpegPath } = require('./ffmpegTools');
 const httpError = require('./httpError');
 
 const probe = promisify(ffmpeg.ffprobe);
@@ -23,12 +23,23 @@ function normalizeEdits(edits, duration) {
       edits.cuts.length > 20 || edits.captions.length > 50) {
     invalid('Use at most 20 cuts and 50 captions');
   }
+  const beepRanges = edits.beepRanges ?? edits.muteRanges ?? [];
+  const { beepVolume = 18 } = edits;
+  if (!Number.isInteger(beepVolume) || beepVolume < 0 || beepVolume > 100) {
+    invalid('Beep volume must be between 0 and 100 percent');
+  }
+  if (!Array.isArray(beepRanges) || beepRanges.length > 50) {
+    invalid('Use at most 50 audio beep ranges');
+  }
+  const blurRegions = edits.blurRegions === undefined ? [] : edits.blurRegions;
+  if (!Array.isArray(blurRegions) || blurRegions.length > 12) invalid('Use at most 12 blur regions');
   const range = (item) => {
     const { start, end } = item || {};
-    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > duration + 0.05 || end - start < 0.05) {
+    const boundedEnd = Math.min(end, duration);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > duration + 0.05 || boundedEnd - start < 0.05) {
       invalid('Each range must be within the original video and at least 0.05 seconds long');
     }
-    return { start, end: Math.min(end, duration) };
+    return { start, end: boundedEnd };
   };
   const cuts = edits.cuts.map(range).sort((a, b) => a.start - b.start);
   if (cuts.some((cut, index) => index > 0 && cut.start < cuts[index - 1].end)) {
@@ -50,7 +61,20 @@ function normalizeEdits(edits, duration) {
   if (remainingRanges(cuts, duration).reduce((total, { start, end }) => total + end - start, 0) < Math.min(0.1, duration)) {
     invalid('Leave at least 0.1 seconds of video');
   }
-  return { cuts, captions, border: { size, color: size ? color.toLowerCase() : '#000000' } };
+  return {
+    cuts, captions, border: { size, color: size ? color.toLowerCase() : '#000000' },
+    ...(beepRanges.length ? { beepRanges: beepRanges.map(range) } : {}),
+    ...(beepVolume !== 18 ? { beepVolume } : {}),
+    ...(blurRegions.length ? { blurRegions: blurRegions.map((region) => {
+      const timing = range(region);
+      const { x, y, width, height } = region;
+      if (![x, y, width, height].every(Number.isInteger) ||
+        x < 0 || y < 0 || width < 2 || height < 2 || x + width > 100 || y + height > 100) {
+        invalid('Keep each blur box within the video');
+      }
+      return { ...timing, x, y, width, height };
+    }) } : {}),
+  };
 }
 
 function remainingRanges(cuts, duration) {
@@ -66,7 +90,7 @@ function remainingRanges(cuts, duration) {
 
 function runFfmpeg(args, cwd) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.env.FFMPEG_PATH || 'ffmpeg', args, { cwd, windowsHide: true });
+    const child = spawn(ffmpegPath, args, { cwd, windowsHide: true });
     let stderr = '';
     child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-4000); });
     child.on('error', reject);
@@ -75,10 +99,19 @@ function runFfmpeg(args, cwd) {
 }
 
 async function renderEdits(input, directory, edits) {
-  const { duration, audio } = await readSource(input);
-  const { cuts, captions, border } = normalizeEdits(edits, duration);
+  const { duration, audio: hasSourceAudio } = await readSource(input);
+  const { cuts, captions, border, beepRanges = [], beepVolume = 18, blurRegions = [] } = normalizeEdits(edits, duration);
+  const audio = hasSourceAudio || beepRanges.length > 0;
   const ranges = remainingRanges(cuts, duration);
-  const video = ['setpts=PTS-STARTPTS', 'scale=ceil(iw/2)*2:ceil(ih/2)*2'];
+  const graph = ['[0:v]setpts=PTS-STARTPTS,scale=ceil(iw/2)*2:ceil(ih/2)*2[base0]'];
+  for (const [index, { start, end, x, y, width, height }] of blurRegions.entries()) {
+    graph.push(
+      `[base${index}]split[keep${index}][crop${index}]`,
+      `[crop${index}]crop=w=max(2\\,trunc(iw*${width}/200)*2):h=max(2\\,trunc(ih*${height}/200)*2):x=trunc(iw*${x}/200)*2:y=trunc(ih*${y}/200)*2,gblur=sigma=18[blur${index}]`,
+      `[keep${index}][blur${index}]overlay=x=trunc(W*${x}/200)*2:y=trunc(H*${y}/200)*2:enable='gte(t,${start})*lt(t,${end})'[base${index + 1}]`
+    );
+  }
+  const video = [];
   if (border.size) {
     video.push(`drawbox=x=0:y=0:w=iw:h=ih:color=0x${border.color.slice(1)}:t=min(iw\\,ih)*${border.size / 100}`);
   }
@@ -93,14 +126,18 @@ async function renderEdits(input, directory, edits) {
     video.push(`drawtext=textfile=${filename}${fontOption}:expansion=none:fontcolor=white:fontsize=min(h/18\\,w/${Math.max(18, [...caption.text].length)}):box=1:boxcolor=black@0.75:boxborderw=6:x=(w-tw)/2:y=h-th-h*0.10:enable='gte(t,${caption.start})*lt(t,${caption.end})'`);
   }
 
-  const graph = [`[0:v]${video.join(',')}[source]`];
+  graph.push(`[base${blurRegions.length}]${video.join(',') || 'null'}[source]`);
   if (ranges.length > 1) {
     graph.push(`[source]split=${ranges.length}${ranges.map((_, i) => `[vsrc${i}]`).join('')}`);
   }
   if (audio) {
     const outputs = ranges.map((_, i) => `[asrc${i}]`).join('');
     const split = ranges.length > 1 ? `,asplit=${ranges.length}` : '';
-    graph.push(`[0:a]aresample=async=1:first_pts=0,apad${split}${outputs}`);
+    const censored = beepRanges.map(({ start, end }) => `gte(t,${start})*lt(t,${end})`).join('+');
+    // Evaluate every sample on the source timeline before cutting or joining segments.
+    const censor = censored ? `,aeval=exprs='if(${censored},${beepVolume / 100}*sin(2*PI*1000*t),val(ch))':channel_layout=same` : '';
+    const source = hasSourceAudio ? '[0:a]aresample=async=1:first_pts=0,apad' : 'anullsrc=r=48000:cl=stereo';
+    graph.push(`${source}${censor}${split}${outputs}`);
   }
   ranges.forEach(({ start, end }, i) => {
     const source = ranges.length > 1 ? `vsrc${i}` : 'source';

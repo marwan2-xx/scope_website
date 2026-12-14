@@ -27,6 +27,7 @@ app.get('/live/:id/:file', (req, res, next) => {
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
 app.use('/api/auth', require('./routes/auth'));
+app.use('/api/users', require('./routes/users'));
 app.use('/api/clips', require('./routes/clips'));
 app.use('/api/comments', require('./routes/comments'));
 app.use('/api/streams', require('./routes/streams'));

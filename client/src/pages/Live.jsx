@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import { api, fileUrl } from '../api.js';
 import LiveActivity from '../components/LiveActivity.jsx';
+import { useParams } from 'react-router-dom';
 
 async function closeSession(session) {
   session.stopPlayback?.();
@@ -15,6 +16,11 @@ async function closeSession(session) {
 }
 
 export default function Live() {
+  const { streamId } = useParams();
+  return <LiveRoom key={streamId || 'browse'} streamId={streamId} />;
+}
+
+function LiveRoom({ streamId }) {
   const active = useRef(null);
   const video = useRef(null);
   const [streams, setStreams] = useState([]);
@@ -52,8 +58,22 @@ export default function Live() {
   }
 
   useEffect(() => {
+    let mounted = true;
     refresh();
+    if (streamId) {
+      setMode('connecting');
+      api.get(`/streams/${encodeURIComponent(streamId)}`)
+        .then(({ stream }) => {
+          if (mounted) join(false, stream._id, stream.source);
+        })
+        .catch((err) => {
+          if (!mounted) return;
+          setError(err.message);
+          setMode('idle');
+        });
+    }
     return () => {
+      mounted = false;
       const session = active.current;
       active.current = null;
       if (session) void session.ready.finally(() => closeSession(session));

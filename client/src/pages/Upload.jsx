@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { uploadClip } from '../api.js';
 import { useToast } from '../context/ToastContext.jsx';
+import GameField from '../components/GameField.jsx';
 
 const MAX_MB = 500;
 
@@ -29,7 +30,7 @@ export default function Upload() {
     if (!file) return setError('Choose an .mp4 file to upload');
     const fd = new FormData();
     fd.append('title', form.title);
-    fd.append('game', form.game);
+    fd.append('game', form.game.trim());
     fd.append('description', form.description);
     fd.append('video', file); // field name must be "video"
     setBusy(true); setError(''); setProgress(0);
@@ -50,7 +51,7 @@ export default function Upload() {
           <span>{file ? `${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)` : `Choose an .mp4 file, up to ${MAX_MB} MB`}</span>
         </label>
         <label>Title<input value={form.title} onChange={set('title')} maxLength={100} required disabled={busy} /></label>
-        <label>Game<input value={form.game} onChange={set('game')} placeholder="e.g. Valorant" disabled={busy} /></label>
+        <GameField value={form.game} onChange={(game) => setForm((current) => ({ ...current, game }))} disabled={busy} />
         <label>Description<textarea rows={4} value={form.description} onChange={set('description')} maxLength={1000} disabled={busy} /></label>
         {busy && (
           <div className="progress" aria-label="Upload progress">

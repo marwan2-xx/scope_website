@@ -1,4 +1,7 @@
 const bcrypt = require('bcryptjs');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const httpError = require('../utils/httpError');
@@ -16,6 +19,7 @@ const publicUser = (user) => ({
   email: user.email,
   role: user.role,
   avatarUrl: user.avatarUrl,
+  clipSort: user.clipSort,
 });
 
 // POST /api/auth/register
@@ -52,3 +56,48 @@ exports.logout = (req, res) => res.json({ message: 'Logged out' });
 
 // GET /api/auth/me
 exports.me = (req, res) => res.json({ user: publicUser(req.user) });
+
+exports.updateMe = asyncHandler(async (req, res) => {
+  const { username, clipSort } = req.body || {};
+  if (username !== undefined) {
+    if (typeof username !== 'string') throw httpError(400, 'Enter a username');
+    req.user.username = username;
+  }
+  if (clipSort !== undefined) {
+    if (!['newest', 'popular', 'oldest'].includes(clipSort)) throw httpError(400, 'Choose a clip sort order');
+    req.user.clipSort = clipSort;
+  }
+  await req.user.save();
+  res.json({ user: publicUser(req.user) });
+});
+
+const avatarDirectory = path.join(__dirname, '..', '..', 'uploads', 'avatars');
+
+exports.updateAvatar = asyncHandler(async (req, res) => {
+  const image = req.file?.buffer;
+  const signature = image?.subarray(0, 12).toString('hex') || '';
+  const extension = signature.startsWith('89504e470d0a1a0a') ? 'png'
+    : signature.startsWith('ffd8ff') ? 'jpg'
+    : /^52494646[\da-f]{8}57454250$/.test(signature) ? 'webp' : '';
+  if (!extension) throw httpError(400, 'Choose a JPEG, PNG, or WebP image');
+
+  const filename = `${randomUUID()}.${extension}`;
+  const avatarUrl = `/uploads/avatars/${filename}`;
+  const destination = path.join(avatarDirectory, filename);
+  await fs.mkdir(avatarDirectory, { recursive: true });
+  await fs.writeFile(destination, image, { flag: 'wx' });
+  let user;
+  try {
+    user = await User.findByIdAndUpdate(req.user._id, { $set: { avatarUrl } }, { returnDocument: 'before' });
+    if (!user) throw httpError(404, 'User not found');
+  } catch (error) {
+    await fs.unlink(destination).catch(console.error);
+    throw error;
+  }
+
+  const previous = /^\/uploads\/avatars\/([\da-f-]{36}\.(?:jpg|png|webp))$/.exec(user.avatarUrl);
+  if (previous) await fs.unlink(path.join(avatarDirectory, previous[1])).catch((error) => {
+    if (error.code !== 'ENOENT') console.error(error);
+  });
+  res.json({ user: { ...publicUser(user), avatarUrl } });
+});

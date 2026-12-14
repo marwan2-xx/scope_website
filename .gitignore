@@ -9,3 +9,5 @@ server/.obs-media/
 *.log
 .DS_Store
 .codegraph/codegraph.db
+GEMINI.md
+AGENTS.md

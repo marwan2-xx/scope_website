@@ -19,11 +19,12 @@ async function request(method, path, body) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (body) headers['Content-Type'] = 'application/json';
+  const multipart = body instanceof FormData;
+  if (body && !multipart) headers['Content-Type'] = 'application/json';
 
   let res;
   try {
-    res = await fetch(`${API}/api${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    res = await fetch(`${API}/api${path}`, { method, headers, body: multipart ? body : body ? JSON.stringify(body) : undefined });
   } catch {
     throw new ApiError('Cannot reach the server. Is the backend running on port 5000?', 0);
   }

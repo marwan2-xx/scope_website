@@ -3,6 +3,7 @@ const path = require('path');
 const { randomUUID } = require('node:crypto');
 const Clip = require('../models/Clip');
 const Comment = require('../models/Comment');
+const ClipLike = require('../models/ClipLike');
 const httpError = require('../utils/httpError');
 const asyncHandler = require('../utils/asyncHandler');
 const transcodeQueue = require('../queues/transcodeQueue');
@@ -48,11 +49,17 @@ exports.createClip = asyncHandler(async (req, res) => {
 
 // GET /api/clips?q=&game=&sort=newest|oldest|popular&page=&limit=
 exports.getClips = asyncHandler(async (req, res) => {
-  const { q, game, sort = 'newest' } = req.query;
+  const { q, game, uploader, sort = 'newest' } = req.query;
   const page = Math.max(parseInt(req.query.page) || 1, 1);
   const limit = Math.min(Math.max(parseInt(req.query.limit) || 12, 1), 50);
 
   const filter = { status: 'ready' };
+  if (uploader !== undefined) {
+    if (typeof uploader !== 'string' || !/^[\da-f]{24}$/i.test(uploader)) {
+      throw httpError(400, 'Invalid uploader ID');
+    }
+    filter.uploader = uploader;
+  }
   if (q) {
     const rx = new RegExp(escapeRegex(String(q)), 'i');
     filter.$or = [{ title: rx }, { game: rx }];
@@ -73,7 +80,7 @@ exports.getClips = asyncHandler(async (req, res) => {
 
 // GET /api/clips/mine
 exports.getMyClips = asyncHandler(async (req, res) => {
-  const clips = await Clip.find({ uploader: req.user._id }).sort(SORTS.newest);
+  const clips = await Clip.find({ uploader: req.user._id }).sort(SORTS.newest).populate('uploader', 'username avatarUrl');
   res.json({ clips });
 });
 
@@ -144,6 +151,7 @@ exports.deleteClip = asyncHandler(async (req, res) => {
   await Promise.all([
     removeFile(clip.originalFile),
     Comment.deleteMany({ clipId: clip._id }),
+    ClipLike.deleteMany({ clipId: clip._id }),
     clip.deleteOne(),
   ]);
   await fs.rm(path.join(__dirname, '..', '..', 'uploads', 'edits', clip.id), {
