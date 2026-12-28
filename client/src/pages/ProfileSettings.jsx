@@ -3,6 +3,13 @@ import { fileUrl } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { ESPORTS_GAMES } from '../components/GameField.jsx';
+import ChoiceDropdown from '../components/ChoiceDropdown.jsx';
+
+const CLIP_ORDERS = [
+  { value: 'newest', label: 'Newest' },
+  { value: 'popular', label: 'Most viewed' },
+  { value: 'oldest', label: 'Oldest' },
+];
 
 function ProfilePicture() {
   const { user, updateAvatar } = useAuth();
@@ -141,13 +148,8 @@ export default function ProfileSettings({ preferences = false }) {
         <form className="form" onSubmit={save}>
         {error && <div className="alert" role="alert">{error}</div>}
         {preferences ? (
-          <label>Default homepage clip order
-            <select value={value} onChange={(event) => setValue(event.target.value)} disabled={saving}>
-              <option value="newest">Newest</option>
-              <option value="popular">Most viewed</option>
-              <option value="oldest">Oldest</option>
-            </select>
-          </label>
+          <ChoiceDropdown label="Default homepage clip order" options={CLIP_ORDERS}
+            value={value} onChange={setValue} disabled={saving} />
         ) : (
           <label>Username
             <input value={value} onChange={(event) => setValue(event.target.value)}
@@ -156,19 +158,12 @@ export default function ProfileSettings({ preferences = false }) {
         )}
         {preferences && (
           <div className="form">
-            <label>Priority games on Home ({preferredGames.length}/10)
-              <input value={gameTitle} onChange={(event) => setGameTitle(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-                  event.preventDefault();
-                  addGame();
-                }}
-                list="preferred-game-options" placeholder="Choose or type a game" maxLength={100}
-                disabled={saving || preferredGames.length === 10} />
-            </label>
-            <datalist id="preferred-game-options">
-              {ESPORTS_GAMES.map((game) => <option key={game} value={game} />)}
-            </datalist>
+            <ChoiceDropdown label={`Priority games on Home (${preferredGames.length}/10)`}
+              options={ESPORTS_GAMES.filter((game) =>
+                !preferredGames.some((title) => title.toLowerCase() === game.toLowerCase()))
+                .map((game) => ({ value: game, label: game }))}
+              value={gameTitle} onChange={setGameTitle} onEnter={addGame} editable
+              placeholder="Choose or type a game" disabled={saving || preferredGames.length === 10} />
             <button type="button" className="btn btn-ghost" disabled={!canAddGame} onClick={addGame}>Add game</button>
             {preferredGames.length > 0 && (
               <ol className="preferred-games" ref={gameList} aria-label="Games by priority">
