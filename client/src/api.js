@@ -55,7 +55,7 @@ export function uploadClip(formData, onProgress) {
         ? resolve(data)
         : reject(new ApiError(toMessage(data, 'Upload failed'), xhr.status));
     };
-    xhr.onerror = () => reject(new ApiError("can't reach the server", 0));
+    xhr.onerror = () => reject(new ApiError("Cannot reach the server", 0));
     xhr.send(formData);
   });
 }
