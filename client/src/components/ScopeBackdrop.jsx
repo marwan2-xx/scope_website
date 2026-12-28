@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { ScopeMark } from './Logo.jsx';
 
 const ANGLE = -34;
-const SPACING = 2;
+const SPACING = 3;
 const ROW_HEIGHT = 2;
 const SCROLL_SPEED = 0.32;
 
