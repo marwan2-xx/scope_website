@@ -2,8 +2,8 @@ import { useEffect, useId, useRef } from 'react';
 import { ScopeMark } from './Logo.jsx';
 
 const ANGLE = -34;
-const SPACING = 108;
-const ROW_HEIGHT = 72;
+const SPACING = 54;
+const ROW_HEIGHT = 36;
 const SCROLL_SPEED = 0.32;
 
 export default function ScopeBackdrop() {
