@@ -39,6 +39,17 @@ Verify the Render URL at `/api/health`. Media delivery passes through the API fr
 
 Import the same repository. Set the root directory to `client`, the framework preset to Vite, the install command to `npm ci`, the build command to `npm run build`, and the output directory to `dist`. Set the production variable `VITE_API_URL` to the Render origin without a trailing slash or an `/api` suffix. Set `CLIENT_URL` on Render to the exact Vercel production origin after Vercel assigns it.
 
+## Direct playback from Cloudflare
+
+1. Create a Worker on the Free plan in **Workers & Pages**. In the Worker's dashboard editor, replace the starter code with [media-worker.mjs](../cloudflare/media-worker.mjs) and deploy it.
+2. Under **Bindings**, add an R2 bucket binding named `MEDIA_BUCKET` pointing to the existing private Scope bucket. Under **Settings → Variables and Secrets**, add a plain text variable called `APP_ORIGIN` with the exact Vercel production origin. Keep the bucket private. The binding supplies storage access without S3 credentials in the Worker.
+3. Confirm the Worker can load a published clip's `hlsMasterPlaylist` path and that an `/uploads/raw/` URL returns 404. On Render, set `R2_DIRECT_PLAYBACK=true` and deploy the updated backend. This lowers the API's Class B limit to 2.2 million requests per UTC month to leave room for Worker traffic. Use the same setting for any migration against this bucket.
+4. In Vercel, add a production variable named `VITE_MEDIA_URL` with the Worker's HTTPS origin and redeploy the updated frontend. Keep `VITE_API_URL` pointed to Render. Test thumbnails, playback, and seeking. In browser DevTools, check that requests for `.m3u8`, `.ts`, and thumbnail JPEGs go to the Worker.
+
+The Worker performs at most one R2 read per request. The Free Workers account limits requests to 100,000 per day. The combined quota allowance assumes this Worker and the budgeted Scope API are the only clients using the R2 account's storage and operation allowances. Raw editor MP4 requests still go through Render.
+
+[Cloudflare R2 bindings](https://developers.cloudflare.com/r2/api/workers/workers-api-usage/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
+
 Check a migrated clip, refresh its direct link, upload and publish a new short MP4, and try adding, switching, and clearing a reaction. Start a camera and microphone broadcast and view it from another account. Confirm the production Live page offers camera and microphone only. After a redeploy, replay the new clip to verify persistence.
 
 Submit the Vercel URL, project name, full names and IDs of the team, and a two- or three-sentence description through the form in the course PDF. The guide lists January 2, 2027 as the deadline.

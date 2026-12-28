@@ -2,7 +2,8 @@ const mongoose = require('mongoose');
 
 // Three UTC calendar months can overlap one billing cycle. Keep headroom for that overlap.
 const CLASS_A_LIMIT = 325_000;
-const CLASS_B_LIMIT = 3_250_000;
+// Leave room for one R2 read per request on the single Free Workers account.
+const CLASS_B_LIMIT = process.env.R2_DIRECT_PLAYBACK === 'true' ? 2_200_000 : 3_250_000;
 const STORAGE_LIMIT = 9_000_000_000;
 
 function budgetError(message) {

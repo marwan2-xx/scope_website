@@ -60,7 +60,13 @@ export function uploadClip(formData, onProgress) {
   });
 }
 
-export const fileUrl = (p) => (p ? `${API}${p}` : '');
+const mediaOrigin = import.meta.env.VITE_MEDIA_URL?.replace(/\/+$/, '');
+
+export const fileUrl = (p) => {
+  if (!p) return '';
+  const origin = mediaOrigin && /^\/uploads\/(?:media|avatars)\//.test(p) ? mediaOrigin : API;
+  return `${origin}${p}`;
+};
 export const timeAgo = (iso) => {
   const s = Math.floor((Date.now() - new Date(iso)) / 1000);
   const units = [['year', 31536000], ['month', 2592000], ['day', 86400], ['hour', 3600], ['minute', 60]];
