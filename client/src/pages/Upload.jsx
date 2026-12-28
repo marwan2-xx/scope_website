@@ -4,7 +4,8 @@ import { uploadClip } from '../api.js';
 import { useToast } from '../context/ToastContext.jsx';
 import GameField from '../components/GameField.jsx';
 
-const MAX_MB = 500;
+const MAX_MB = 150;
+const BYTES_PER_MB = 1_000_000;
 
 export default function Upload() {
   const toast = useToast();
@@ -21,7 +22,7 @@ export default function Upload() {
     setError('');
     if (!f) return setFile(null);
     if (f.type !== 'video/mp4') { setFile(null); e.target.value = ''; return setError('Only .mp4 files are allowed'); }
-    if (f.size > MAX_MB * 1024 * 1024) { setFile(null); e.target.value = ''; return setError(`File too large (max ${MAX_MB} MB)`); }
+    if (f.size > MAX_MB * BYTES_PER_MB) { setFile(null); e.target.value = ''; return setError(`File too large (max ${MAX_MB} MB)`); }
     setFile(f);
   };
 
@@ -48,7 +49,7 @@ export default function Upload() {
         {error && <div className="alert" role="alert">{error}</div>}
         <label className="dropzone">
           <input type="file" accept="video/mp4" onChange={pick} disabled={busy} />
-          <span>{file ? `${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)` : `Choose an .mp4 file, up to ${MAX_MB} MB`}</span>
+          <span>{file ? `${file.name} (${(file.size / BYTES_PER_MB).toFixed(1)} MB)` : `Choose an .mp4 file, up to ${MAX_MB} MB`}</span>
         </label>
         <label>Title<input value={form.title} onChange={set('title')} maxLength={100} required disabled={busy} /></label>
         <GameField value={form.game} onChange={(game) => setForm((current) => ({ ...current, game }))} disabled={busy} />

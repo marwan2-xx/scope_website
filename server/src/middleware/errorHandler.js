@@ -1,3 +1,5 @@
+const { MAX_CLIP_MB } = require('../config/clipUpload');
+
 const notFound = (req, res, next) => {
   res.status(404).json({ message: `Route not found: ${req.method} ${req.originalUrl}` });
 };
@@ -18,7 +20,7 @@ const errorHandler = (err, req, res, next) => {
     return res.status(401).json({ message: 'Invalid or expired token' });
   }
   if (err.name === 'MulterError') {
-    const message = err.code === 'LIMIT_FILE_SIZE' ? 'File too large (max 500 MB)' : err.message;
+    const message = err.code === 'LIMIT_FILE_SIZE' ? `File too large (max ${MAX_CLIP_MB} MB)` : err.message;
     return res.status(400).json({ message });
   }
   console.error(err);
