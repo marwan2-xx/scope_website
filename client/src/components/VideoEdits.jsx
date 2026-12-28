@@ -83,7 +83,7 @@ function previewError(edits, duration) {
   return '';
 }
 
-export default function VideoEdits({ source, edits, appliedEdits, onChange, onApply, hasUnappliedEdits, disabled, details }) {
+export default function VideoEdits({ source, sourceLabel = 'Original video', edits, appliedEdits, onChange, onApply, hasUnappliedEdits, disabled, details }) {
   const video = useRef(null);
   const beep = useRef(null);
   const [duration, setDuration] = useState(0);
@@ -242,22 +242,22 @@ export default function VideoEdits({ source, edits, appliedEdits, onChange, onAp
         </div>
       </div>
       <div className="row clip-preview-status" ref={previewStatus}>
-        <span className="muted">{previewApplied ? 'Applied preview' : 'Original video'} · {cursor.toFixed(2)}s / {duration.toFixed(2)}s
+        <span className="muted">{previewApplied ? 'Applied preview' : sourceLabel} · {cursor.toFixed(2)}s / {duration.toFixed(2)}s
           {previewApplied && isCensored(cursor) && ' · Audio censored'}
         </span>
         {previewApplied && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPreviewApplied(false)}>Show original</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPreviewApplied(false)}>Show source</button>
         )}
-      </div>
-      {error && <div className="alert" role="alert">{error}</div>}
-      <div className="row">
-        <button type="button" className="btn btn-ghost" disabled={disabled || !duration} onClick={apply}>
-          Apply and preview
-        </button>
-        {hasUnappliedEdits && <span className="muted">Apply your changes before publishing.</span>}
       </div>
       </section>
       <section className="panel clip-editor-controls" aria-label="Editing controls">
+        <div className="row clip-editor-apply">
+          <button type="button" className="btn btn-ghost" disabled={disabled || !duration} onClick={apply}>
+            Apply and preview
+          </button>
+          {hasUnappliedEdits && <span className="muted">Apply your changes before publishing.</span>}
+        </div>
+        {error && <div className="alert" role="alert">{error}</div>}
         <div className="row clip-editor-modes" role="group" aria-label="Editing mode">
           {EDIT_MODES.map(([value, label]) => (
             <button key={value} type="button" aria-pressed={mode === value}

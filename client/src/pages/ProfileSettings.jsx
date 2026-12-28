@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fileUrl } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
+import { ESPORTS_GAMES } from '../components/GameField.jsx';
 
 function ProfilePicture() {
   const { user, updateAvatar } = useAuth();
@@ -65,6 +66,7 @@ export default function ProfileSettings({ preferences = false }) {
   const { user, updateProfile } = useAuth();
   const toast = useToast();
   const [value, setValue] = useState(preferences ? user.clipSort || 'newest' : user.username);
+  const [preferredGame, setPreferredGame] = useState(user.preferredGame ?? '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const title = preferences ? 'Content Preferences' : 'Edit Profile';
@@ -74,7 +76,9 @@ export default function ProfileSettings({ preferences = false }) {
     setSaving(true);
     setError('');
     try {
-      await updateProfile(preferences ? { clipSort: value } : { username: value.trim() });
+      await updateProfile(preferences
+        ? { clipSort: value, preferredGame: preferredGame.trim() }
+        : { username: value.trim() });
       toast.success(preferences ? 'Preferences saved' : 'Profile updated');
     } catch (err) {
       setError(err.message);
@@ -102,6 +106,15 @@ export default function ProfileSettings({ preferences = false }) {
           <label>Username
             <input value={value} onChange={(event) => setValue(event.target.value)}
               minLength={3} maxLength={30} required disabled={saving} />
+          </label>
+        )}
+        {preferences && (
+          <label>Prioritize game on Home
+            <input value={preferredGame} onChange={(event) => setPreferredGame(event.target.value)}
+              list="preferred-game-options" placeholder="No preferred game" maxLength={100} disabled={saving} />
+            <datalist id="preferred-game-options">
+              {ESPORTS_GAMES.map((game) => <option key={game} value={game} />)}
+            </datalist>
           </label>
         )}
         <button className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>

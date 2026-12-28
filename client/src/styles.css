@@ -116,6 +116,7 @@ textarea { resize: vertical; }
 .clip-editor-header > a:first-child { white-space: nowrap; }
 .clip-editor-workspace { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
 .clip-editor-workspace > .panel { min-width: 0; padding: 1rem; }
+.clip-editor-apply { margin-bottom: .75rem; }
 .clip-editor-controls { display: flex; flex-direction: column; gap: 1rem; }
 .clip-editor-modes { padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
 .clip-mode-content { display: grid; gap: .75rem; }
@@ -241,7 +242,9 @@ textarea { resize: vertical; }
 }
 .quality { position: absolute; top: 10px; right: 10px; display: flex; gap: .4rem; align-items: center; background: rgba(23,26,46,.85); padding: .25rem .5rem; border-radius: 8px; font-size: .8rem; }
 .quality select { width: auto; padding: .15rem .3rem; }
-.watch-title { margin: 1rem 0 .25rem; }
+.watch-heading { margin: 1rem 0 .5rem; }
+.watch-title { margin: 0; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.watch-heading > .row { margin-inline-start: auto; justify-content: flex-end; }
 .tag-inline { font-weight: 600; }
 .creator-name { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 .creator-avatar { width: 2.25rem; height: 2.25rem; }

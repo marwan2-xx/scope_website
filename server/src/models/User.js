@@ -21,6 +21,7 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
     avatarUrl: { type: String, default: '' },
     clipSort: { type: String, enum: ['newest', 'popular', 'oldest'], default: 'newest' },
+    preferredGame: { type: String, trim: true, maxlength: 100, default: '' },
   },
   { timestamps: true }
 );

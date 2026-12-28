@@ -2,12 +2,13 @@ const fs = require('fs/promises');
 const media = require('../utils/mediaStorage');
 const { randomUUID } = require('node:crypto');
 const Clip = require('../models/Clip');
+const User = require('../models/User');
 const Comment = require('../models/Comment');
 const ClipLike = require('../models/ClipLike');
 const httpError = require('../utils/httpError');
 const asyncHandler = require('../utils/asyncHandler');
 const transcodeQueue = require('../queues/transcodeQueue');
-const { readSource, normalizeEdits } = require('../utils/videoEdits');
+const { readSource, normalizeEdits, hasVideoEdits } = require('../utils/videoEdits');
 
 const SORTS = {
   newest: { createdAt: -1 },
@@ -18,6 +19,13 @@ const SORTS = {
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const canModify = (clip, user) => user.role === 'admin' || clip.uploader?.equals(user._id);
+
+function queueEdit(clip) {
+  return transcodeQueue.add('render-edit', { clipId: clip.id, editRevision: clip.editRevision }, {
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 2000 },
+  });
+}
 
 // POST /api/clips  (multipart: title, description, game, video)
 exports.createClip = asyncHandler(async (req, res) => {
@@ -45,8 +53,8 @@ exports.createClip = asyncHandler(async (req, res) => {
 });
 
 // GET /api/clips?q=&game=&sort=newest|oldest|popular&page=&limit=
-async function listClips(req, res, filter) {
-  const { q, game, uploader, sort = 'newest' } = req.query;
+async function listClips(req, res, filter, matchUploaderNames = false) {
+  const { q, game, uploader, preferredGame, sort = 'newest' } = req.query;
   const page = Math.max(parseInt(req.query.page) || 1, 1);
   const limit = Math.min(Math.max(parseInt(req.query.limit) || 12, 1), 50);
 
@@ -57,24 +65,41 @@ async function listClips(req, res, filter) {
     filter.uploader = uploader;
   }
   if (q) {
-    const rx = new RegExp(escapeRegex(String(q)), 'i');
+    const search = String(q).trim();
+    const rx = new RegExp(escapeRegex(search), 'i');
     filter.$or = [{ title: rx }, { game: rx }];
+    if (matchUploaderNames && search && search.length <= 30 && uploader === undefined) {
+      const matchingUsers = await User.find({ username: rx }).select('_id').lean();
+      if (matchingUsers.length) {
+        filter.$or.push({ uploader: { $in: matchingUsers.map((user) => user._id) } });
+      }
+    }
   }
   if (game) filter.game = new RegExp(`^${escapeRegex(String(game))}$`, 'i');
 
-  const [clips, total] = await Promise.all([
-    Clip.find(filter)
-      .sort(SORTS[sort] || SORTS.newest)
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .populate('uploader', 'username avatarUrl'),
-    Clip.countDocuments(filter),
-  ]);
+  const order = SORTS[sort] || SORTS.newest;
+  const skip = (page - 1) * limit;
+  const priority = typeof preferredGame === 'string' ? preferredGame.trim() : '';
+  const prioritize = matchUploaderNames && !game && uploader === undefined && priority && priority.length <= 100;
+  const clipsQuery = prioritize
+    ? Clip.aggregate([
+      { $match: filter },
+      { $set: { preferred: { $regexMatch: {
+        input: { $ifNull: ['$game', ''] },
+        regex: new RegExp(`^${escapeRegex(priority)}$`, 'i'),
+      } } } },
+      { $sort: { preferred: -1, ...order, _id: 1 } },
+      { $skip: skip },
+      { $limit: limit },
+      { $unset: 'preferred' },
+    ]).then((results) => Clip.populate(results, { path: 'uploader', select: 'username avatarUrl' }))
+    : Clip.find(filter).sort(order).skip(skip).limit(limit).populate('uploader', 'username avatarUrl');
+  const [clips, total] = await Promise.all([clipsQuery, Clip.countDocuments(filter)]);
 
   res.json({ clips, page, pages: Math.ceil(total / limit), total });
 }
 
-exports.getClips = asyncHandler((req, res) => listClips(req, res, { status: 'ready' }));
+exports.getClips = asyncHandler((req, res) => listClips(req, res, { status: 'ready' }, true));
 exports.getModerationClips = asyncHandler((req, res) => listClips(req, res, {}));
 
 // GET /api/clips/mine
@@ -91,6 +116,37 @@ exports.getClip = asyncHandler(async (req, res) => {
   }
   await clip.populate('uploader', 'username avatarUrl');
   res.json({ clip });
+});
+
+// Older published edits still have their edit instructions and unedited source.
+exports.prepareEditorSource = asyncHandler(async (req, res) => {
+  const clip = await Clip.findById(req.params.id);
+  if (!clip) throw httpError(404, 'Clip not found');
+  if (!canModify(clip, req.user)) throw httpError(403, 'You can only edit your own clips');
+  if (clip.status !== 'ready' || clip.editStatus !== 'ready' ||
+      !clip.originalFile || !clip.hlsMasterPlaylist ||
+      !hasVideoEdits(clip.videoEdits)) {
+    return res.json({ clip });
+  }
+
+  const editRevision = randomUUID();
+  const updated = await Clip.findOneAndUpdate(
+    { _id: clip._id, editStatus: 'ready', editRevision: clip.editRevision ?? null, originalFile: clip.originalFile },
+    { $set: { editRevision, editStatus: 'processing' } },
+    { returnDocument: 'after' }
+  );
+  if (!updated) {
+    const current = await Clip.findById(clip._id);
+    if (!current) throw httpError(404, 'Clip not found');
+    return res.json({ clip: current });
+  }
+  try {
+    await queueEdit(updated);
+  } catch (error) {
+    await Clip.updateOne({ _id: clip._id, editRevision, editStatus: 'processing' }, { editStatus: 'ready' });
+    throw error;
+  }
+  res.json({ clip: updated });
 });
 
 // POST /api/clips/:id/views
@@ -122,7 +178,7 @@ exports.updateClip = asyncHandler(async (req, res) => {
 
     const editRevision = randomUUID();
     const updated = await Clip.findOneAndUpdate(
-      { _id: clip._id, editStatus: { $ne: 'processing' } },
+      { _id: clip._id, originalFile: clip.originalFile, editStatus: { $ne: 'processing' } },
       { $set: {
         title: clip.title, description: clip.description, game: clip.game,
         videoEdits, editRevision, editStatus: 'processing',
@@ -131,7 +187,7 @@ exports.updateClip = asyncHandler(async (req, res) => {
     );
     if (!updated) throw httpError(409, 'A video edit is already rendering. Try again when it finishes.');
     try {
-      await transcodeQueue.add('render-edit', { clipId: clip.id, editRevision });
+      await queueEdit(updated);
     } catch (err) {
       await Clip.updateOne({ _id: clip._id, editRevision, editStatus: 'processing' }, { editStatus: 'failed' });
       throw err;
@@ -144,14 +200,14 @@ exports.updateClip = asyncHandler(async (req, res) => {
 
 // DELETE /api/clips/:id
 exports.deleteClip = asyncHandler(async (req, res) => {
-  const clip = await Clip.findById(req.params.id);
+  const clip = await Clip.findById(req.params.id).select('+supersededSource');
   if (!clip) throw httpError(404, 'Clip not found');
   if (!canModify(clip, req.user)) throw httpError(403, 'You can only delete your own clips');
 
   await Promise.all([
     clip.originalFile && media.deleteFile(clip.originalFile),
+    clip.supersededSource && media.deleteFile(clip.supersededSource),
     media.deleteDirectory(`/uploads/media/${clip.id}`),
-    media.deleteDirectory(`/uploads/edits/${clip.id}`),
   ]);
   await Promise.all([
     Comment.deleteMany({ clipId: clip._id }),

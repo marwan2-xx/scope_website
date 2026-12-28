@@ -6,42 +6,79 @@ const { randomUUID } = require('node:crypto');
 const media = require('../utils/mediaStorage');
 const Clip = require('../models/Clip');
 const { transcodeToHls } = require('../utils/hlsTranscoder');
-const { renderEdits } = require('../utils/videoEdits');
+const { renderEdits, hasVideoEdits } = require('../utils/videoEdits');
 
 const serverRoot = path.join(__dirname, '..', '..');
 
+async function deleteSupersededSource(clip) {
+  if (!clip.supersededSource) return;
+  await media.deleteFile(clip.supersededSource);
+  await Clip.updateOne(
+    { _id: clip._id, supersededSource: clip.supersededSource },
+    { $unset: { supersededSource: 1 } }
+  );
+}
+
 async function renderClipEdit({ clipId, editRevision }) {
   const filter = { _id: clipId, editRevision, editStatus: 'processing' };
-  const clip = await Clip.findOne(filter);
+  const clip = await Clip.findById(clipId).select('+supersededSource');
   if (!clip) return;
-  const relativeDir = `uploads/edits/${clip.id}/${randomUUID()}`;
+  await deleteSupersededSource(clip);
+  if (clip.editRevision !== editRevision || clip.editStatus !== 'processing') return;
+  const version = randomUUID();
+  const relativeDir = `uploads/media/${clip.id}/${version}`;
   const outDir = path.join(serverRoot, relativeDir);
   let temporary;
+  let replacement;
+  let published;
   try {
     await media.withSource(clip.originalFile, async (original) => {
-      const { cuts, captions, border, muteRanges = [], beepRanges = muteRanges, blurRegions = [] } = clip.videoEdits;
       let inputPath = original;
-      if (cuts.length || captions.length || border.size || beepRanges.length || blurRegions.length) {
+      if (hasVideoEdits(clip.videoEdits)) {
         temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'scope-edit-'));
         inputPath = await renderEdits(original, temporary, clip.videoEdits);
       }
       await transcodeToHls({ inputPath, outDir });
+      if (temporary) {
+        replacement = `/uploads/raw/${clip.id}-${version}.mp4`;
+        const destination = path.join(serverRoot, replacement.slice(1));
+        if (media.enabled) await media.uploadFile(replacement, inputPath);
+        else {
+          await fs.mkdir(path.dirname(destination), { recursive: true });
+          await fs.copyFile(inputPath, destination);
+        }
+      }
     });
     await media.uploadDirectory(`/${relativeDir}`);
-    const previous = await Clip.findOneAndUpdate(filter, {
-      status: 'ready', editStatus: 'ready', errorMessage: '',
-      hlsMasterPlaylist: `/${relativeDir}/master.m3u8`,
-    });
-    if (!previous) await media.deleteDirectory(`/${relativeDir}`);
-    // Published versions remain playable for viewers who already loaded their playlists.
+    published = await Clip.findOneAndUpdate({ ...filter, originalFile: clip.originalFile }, {
+      $set: {
+        status: 'ready', editStatus: 'ready', errorMessage: '',
+        hlsMasterPlaylist: `/${relativeDir}/master.m3u8`,
+        ...(replacement && { originalFile: replacement, supersededSource: clip.originalFile }),
+      },
+      ...(replacement && { $unset: { videoEdits: 1 } }),
+    }, { returnDocument: 'after' }).select('+supersededSource');
   } catch (err) {
-    await media.deleteDirectory(`/${relativeDir}`).catch(console.error);
-    await Clip.updateOne(filter, { editStatus: 'failed' });
+    // Check the stored version before removing assets if the database write had an uncertain outcome.
+    const current = await Clip.findById(clipId);
+    if (current?.hlsMasterPlaylist !== `/${relativeDir}/master.m3u8`) {
+      await media.deleteDirectory(`/${relativeDir}`).catch(console.error);
+      if (replacement) await media.deleteFile(replacement).catch(console.error);
+      await Clip.updateOne(filter, { editStatus: 'failed' });
+    }
     throw err;
   } finally {
     if (media.enabled) await fs.rm(outDir, { recursive: true, force: true }).catch(console.error);
     if (temporary) await fs.rm(temporary, { recursive: true, force: true }).catch(console.error);
   }
+  if (!published) {
+    await Promise.all([
+      media.deleteDirectory(`/${relativeDir}`),
+      replacement && media.deleteFile(replacement),
+    ]);
+    return;
+  }
+  await deleteSupersededSource(published);
 }
 
 const connection = {
@@ -61,7 +98,12 @@ try {
       const clip = await Clip.findById(clipId);
       if (!clip) throw new Error(`Clip ${clipId} not found`);
 
-      const originalVersion = { _id: clip._id, editStatus: { $ne: 'ready' }, hlsMasterPlaylist: { $not: /^\/uploads\/edits\// } };
+      const originalVersion = {
+        _id: clip._id,
+        originalFile,
+        status: { $ne: 'ready' },
+        editStatus: { $nin: ['processing', 'ready'] },
+      };
       const output = `/uploads/media/${clipId}/${randomUUID()}`;
       const outDir = path.join(serverRoot, output.slice(1));
 

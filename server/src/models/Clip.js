@@ -6,6 +6,7 @@ const clipSchema = new mongoose.Schema(
     description: { type: String, default: '', maxlength: 1000 },
     game: { type: String, default: '', trim: true },
     originalFile: { type: String, default: '' },
+    supersededSource: { type: String, select: false },
     hlsMasterPlaylist: { type: String, default: '' },
     status: { type: String, enum: ['draft', 'processing', 'ready', 'failed'], default: 'processing' },
     errorMessage: { type: String, default: '' },

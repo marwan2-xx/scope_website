@@ -19,3 +19,14 @@ export function CreatorAvatar({ creator }) {
     </div>
   );
 }
+
+export function CreatorTile({ creator }) {
+  if (!creator?.username) return null;
+  if (!creator._id) return <span>{creator.username}</span>;
+  return (
+    <Link to={`/users/${creator._id}`} className="btn btn-ghost">
+      <CreatorAvatar creator={creator} />
+      {creator.username}
+    </Link>
+  );
+}

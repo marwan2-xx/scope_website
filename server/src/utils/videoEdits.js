@@ -155,4 +155,11 @@ async function renderEdits(input, directory, edits) {
   return output;
 }
 
-module.exports = { readSource, normalizeEdits, renderEdits };
+function hasVideoEdits(edits) {
+  return Boolean(edits && (
+    edits.cuts?.length || edits.captions?.length || edits.border?.size ||
+    (edits.beepRanges ?? edits.muteRanges)?.length || edits.blurRegions?.length
+  ));
+}
+
+module.exports = { readSource, normalizeEdits, renderEdits, hasVideoEdits };

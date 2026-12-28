@@ -29,7 +29,7 @@ const types = {
 };
 
 function objectKey(url) {
-  if (typeof url !== 'string' || !/^\/uploads\/(raw|media|edits|avatars)(\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)?)+$/.test(url)) {
+  if (typeof url !== 'string' || !/^\/(?:uploads\/(?:raw|media)|avatars)(\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)?)*$/.test(url)) {
     throw new Error('Invalid media path');
   }
   return url.slice(1);
@@ -98,7 +98,7 @@ async function deleteDirectory(url) {
 
 async function serve(req, res, next) {
   if (!['GET', 'HEAD'].includes(req.method)) return next();
-  const url = '/uploads' + req.path;
+  const url = req.baseUrl + req.path;
   let key;
   try {
     key = objectKey(url);

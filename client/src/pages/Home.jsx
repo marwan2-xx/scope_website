@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import ClipCard from '../components/ClipCard.jsx';
 import LiveCreators from '../components/LiveCreators.jsx';
+import ProfileSearchResults from '../components/ProfileSearchResults.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSearchParams } from 'react-router-dom';
 import { ESPORTS_GAMES } from '../components/GameField.jsx';
@@ -15,6 +16,7 @@ export default function Home() {
   const page = Math.max(1, parseInt(params.get('page'), 10) || 1);
   const [sortOverride, setSort] = useState(null);
   const sort = sortOverride ?? user?.clipSort ?? 'newest';
+  const preferredGame = game ? '' : user?.preferredGame ?? '';
   const [data, setData] = useState({ clips: [], pages: 0, total: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -35,6 +37,7 @@ export default function Home() {
     const params = new URLSearchParams({ sort, page, limit: 12 });
     if (search) params.set('q', search);
     if (game) params.set('game', game);
+    if (preferredGame) params.set('preferredGame', preferredGame);
     const timer = setTimeout(() => {
       api.get(`/clips?${params}`)
         .then((d) => !cancelled && setData(d))
@@ -42,7 +45,7 @@ export default function Home() {
         .finally(() => !cancelled && setLoading(false));
     }, search ? 350 : 0);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [search, game, sort, page, tick]);
+  }, [search, game, preferredGame, sort, page, tick]);
 
   const filtered = search || game;
 
@@ -55,8 +58,8 @@ export default function Home() {
 
       <LiveCreators />
       <div className="toolbar">
-        <input type="search" className="grow" placeholder="Search clips by title or game"
-          value={search} onChange={(e) => updateParam('q', e.target.value, true)} aria-label="Search clips" />
+        <input type="search" className="grow" placeholder="Search clips, games, or usernames"
+          value={search} onChange={(e) => updateParam('q', e.target.value, true)} aria-label="Search clips and profiles" />
         <select value={game} onChange={(e) => updateParam('game', e.target.value)} aria-label="Filter by game">
           <option value="">All games</option>
           {ESPORTS_GAMES.map((title) => <option key={title} value={title}>{title}</option>)}
@@ -68,6 +71,7 @@ export default function Home() {
         </select>
       </div>
 
+      {search.trim() && <ProfileSearchResults key={search.trim()} query={search.trim()} />}
       {loading && <Loading label="Loading clips…" />}
       {error && <ErrorBox message={error} onRetry={() => setTick((t) => t + 1)} />}
       {!loading && !error && data.clips.length === 0 && (

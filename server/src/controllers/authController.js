@@ -21,6 +21,7 @@ const publicUser = (user) => ({
   role: user.role,
   avatarUrl: user.avatarUrl,
   clipSort: user.clipSort,
+  preferredGame: user.preferredGame,
 });
 
 // POST /api/auth/register
@@ -59,7 +60,7 @@ exports.logout = (req, res) => res.json({ message: 'Logged out' });
 exports.me = (req, res) => res.json({ user: publicUser(req.user) });
 
 exports.updateMe = asyncHandler(async (req, res) => {
-  const { username, clipSort } = req.body || {};
+  const { username, clipSort, preferredGame } = req.body || {};
   if (username !== undefined) {
     if (typeof username !== 'string') throw httpError(400, 'Enter a username');
     req.user.username = username;
@@ -68,11 +69,17 @@ exports.updateMe = asyncHandler(async (req, res) => {
     if (!['newest', 'popular', 'oldest'].includes(clipSort)) throw httpError(400, 'Choose a clip sort order');
     req.user.clipSort = clipSort;
   }
+  if (preferredGame !== undefined) {
+    if (typeof preferredGame !== 'string' || preferredGame.trim().length > 100) {
+      throw httpError(400, 'Enter a game title of up to 100 characters');
+    }
+    req.user.preferredGame = preferredGame.trim();
+  }
   await req.user.save();
   res.json({ user: publicUser(req.user) });
 });
 
-const avatarDirectory = path.join(__dirname, '..', '..', 'uploads', 'avatars');
+const avatarDirectory = path.join(__dirname, '..', '..', 'avatars');
 
 exports.updateAvatar = asyncHandler(async (req, res) => {
   const image = req.file?.buffer;
@@ -83,7 +90,7 @@ exports.updateAvatar = asyncHandler(async (req, res) => {
   if (!extension) throw httpError(400, 'Choose a JPEG, PNG, or WebP image');
 
   const filename = `${randomUUID()}.${extension}`;
-  const avatarUrl = `/uploads/avatars/${filename}`;
+  const avatarUrl = `/avatars/${filename}`;
   const destination = path.join(avatarDirectory, filename);
   await fs.mkdir(avatarDirectory, { recursive: true });
   await fs.writeFile(destination, image, { flag: 'wx' });
@@ -99,7 +106,7 @@ exports.updateAvatar = asyncHandler(async (req, res) => {
     if (media.enabled) await fs.rm(destination, { force: true }).catch(console.error);
   }
 
-  const previous = /^\/uploads\/avatars\/([\da-f-]{36}\.(?:jpg|png|webp))$/.exec(user.avatarUrl);
+  const previous = /^\/avatars\/([\da-f-]{36}\.(?:jpg|png|webp))$/.exec(user.avatarUrl);
   if (previous) await media.deleteFile(user.avatarUrl).catch(console.error);
   res.json({ user: { ...publicUser(user), avatarUrl } });
 });

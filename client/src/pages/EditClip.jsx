@@ -20,12 +20,13 @@ function ClipEditor({ id, returnTo }) {
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [edits, setEdits] = useState(null);
   const [appliedEdits, setAppliedEdits] = useState(null);
 
   useEffect(() => {
     let active = true;
-    api.get(`/clips/${id}`)
+    api.post(`/clips/${id}/editor-source`)
       .then(({ clip }) => {
         if (!active) return;
         setClip(clip);
@@ -45,11 +46,15 @@ function ClipEditor({ id, returnTo }) {
       try {
         const { clip } = await api.get(`/clips/${id}`);
         if (!active) return;
-        if (clip.editStatus === 'ready') {
+        if (clip.editStatus === 'ready' && publishing) {
           navigate(returnTo ?? `/clips/${id}`, { replace: true });
           return;
         }
         setClip(clip);
+        if (clip.editStatus === 'ready') {
+          setEdits(clip.videoEdits || emptyVideoEdits);
+          setAppliedEdits(clip.videoEdits || emptyVideoEdits);
+        }
         if (clip.editStatus !== 'processing') return;
       } catch (error) {
         if (!active) return;
@@ -59,7 +64,7 @@ function ClipEditor({ id, returnTo }) {
     };
     timer = setTimeout(check, 2000);
     return () => { active = false; clearTimeout(timer); };
-  }, [id, navigate, rendering, returnTo]);
+  }, [id, navigate, publishing, rendering, returnTo]);
 
   if (loadError) return <ErrorBox message={loadError} />;
   if (!clip) return <Loading label="Loading clip…" />;
@@ -81,6 +86,7 @@ function ClipEditor({ id, returnTo }) {
         `/clips/${id}`, render ? { ...form, videoEdits: appliedEdits } : form
       );
       if (render) {
+        setPublishing(true);
         setClip(updated);
         setEdits(updated.videoEdits);
         setAppliedEdits(updated.videoEdits);
@@ -100,7 +106,9 @@ function ClipEditor({ id, returnTo }) {
         <h1>{clip.status === 'draft' ? 'Edit draft' : 'Edit clip'}</h1>
         {clip.editStatus === 'ready' && <Link to={`/clips/${id}`}>Watch published clip</Link>}
         </div>
-        {rendering && <p role="status">Preparing playback resolutions. You can leave this page while it finishes.</p>}
+        {rendering && <p role="status">{publishing
+          ? 'Preparing playback resolutions. You can leave this page while it finishes.'
+          : 'Preparing the published video for editing…'}</p>}
         {clip.editStatus === 'failed' && <div className="alert" role="alert">Rendering failed. Publish again to retry.</div>}
         {saveError && <div className="alert" role="alert">{saveError}</div>}
         <ClipForm
@@ -111,8 +119,9 @@ function ClipEditor({ id, returnTo }) {
           submitLabel={needsPublish ? 'Publish clip' : 'Save changes'}
           submitDisabled={hasUnappliedEdits}
         >
-          {(details) => clip.originalFile ? (
-            <VideoEdits source={clip.originalFile} edits={edits} appliedEdits={appliedEdits}
+          {(details) => clip.originalFile && !rendering ? (
+            <VideoEdits key={clip.originalFile} source={clip.originalFile} edits={edits} appliedEdits={appliedEdits}
+              sourceLabel={clip.status === 'ready' && !clip.videoEdits ? 'Published video' : 'Original video'}
               onChange={setEdits} onApply={setAppliedEdits} hasUnappliedEdits={hasUnappliedEdits}
               disabled={saving || rendering} details={details} />
           ) : details}
