@@ -59,7 +59,7 @@ export default function ScopeBackdrop() {
   return (
     <svg className="scope-backdrop" aria-hidden="true" focusable="false">
       <defs>
-        <g id={id + '-mark'} transform={`rotate(${-ANGLE}) scale(.7) translate(-13 -13)`}>
+        <g id={id + '-mark'} transform={`rotate(${-ANGLE}) scale(1.6) translate(-13 -13)`}>
           <ScopeMark />
         </g>
         <pattern id={id + '-forward'} ref={forward} width={SPACING} height={ROW_HEIGHT * 2}
@@ -71,8 +71,8 @@ export default function ScopeBackdrop() {
           <use href={'#' + id + '-mark'} x={SPACING * 3 / 4} y={ROW_HEIGHT * 1.5} />
         </pattern>
       </defs>
-      <rect width="300%" height="300%" fill={`url(#${id}-forward)`} />
-      <rect width="300%" height="300%" fill={`url(#${id}-backward)`} />
+      <rect width="100%" height="100%" fill={`url(#${id}-forward)`} />
+      <rect width="100%" height="100%" fill={`url(#${id}-backward)`} />
     </svg>
   );
 }
