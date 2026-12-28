@@ -2,8 +2,8 @@ import { useEffect, useId, useRef } from 'react';
 import { ScopeMark } from './Logo.jsx';
 
 const ANGLE = -34;
-const SPACING = 48;
-const ROW_HEIGHT = 32;
+const SPACING = 54;
+const ROW_HEIGHT = 36;
 const SCROLL_SPEED = 0.32;
 
 export default function ScopeBackdrop() {
@@ -71,8 +71,8 @@ export default function ScopeBackdrop() {
           <use href={'#' + id + '-mark'} x={SPACING * 3 / 4} y={ROW_HEIGHT * 1.5} />
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill={`url(#${id}-forward)`} />
-      <rect width="100%" height="100%" fill={`url(#${id}-backward)`} />
+      <rect width="300%" height="300%" fill={`url(#${id}-forward)`} />
+      <rect width="300%" height="300%" fill={`url(#${id}-backward)`} />
     </svg>
   );
 }
