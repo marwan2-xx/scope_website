@@ -26,7 +26,7 @@ async function request(method, path, body) {
   try {
     res = await fetch(`${API}/api${path}`, { method, headers, body: multipart ? body : body ? JSON.stringify(body) : undefined });
   } catch {
-    throw new ApiError("can't reach the server", 0);
+    throw new ApiError("Cannot reach the server", 0);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(toMessage(data, 'Something went wrong'), res.status);
