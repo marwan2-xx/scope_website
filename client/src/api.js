@@ -26,7 +26,7 @@ async function request(method, path, body) {
   try {
     res = await fetch(`${API}/api${path}`, { method, headers, body: multipart ? body : body ? JSON.stringify(body) : undefined });
   } catch {
-    throw new ApiError('Cannot reach the server. Is the backend running on port 5000?', 0);
+    throw new ApiError("can't reach the server", 0);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(toMessage(data, 'Something went wrong'), res.status);
@@ -55,7 +55,7 @@ export function uploadClip(formData, onProgress) {
         ? resolve(data)
         : reject(new ApiError(toMessage(data, 'Upload failed'), xhr.status));
     };
-    xhr.onerror = () => reject(new ApiError('Cannot reach the server', 0));
+    xhr.onerror = () => reject(new ApiError("can't reach the server", 0));
     xhr.send(formData);
   });
 }
