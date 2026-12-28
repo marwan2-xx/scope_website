@@ -6,26 +6,15 @@ import { ScopeMark } from './Logo.jsx';
 import { CreatorName } from './Creator.jsx';
 
 function ClipThumbnail({ source }) {
-  const [state, setState] = useState(source ? 'loading' : 'unavailable');
-  const showFrame = ({ currentTarget: video }) => {
-    if (!video.seeking && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) setState('ready');
-  };
+  const [failed, setFailed] = useState(false);
 
   return (
     <>
       <div className="thumb-placeholder" aria-hidden="true">
-        <ScopeMark className={state === 'loading' ? 'thumb-loading-mark' : undefined} />
+        <ScopeMark />
       </div>
-      {source && (
-        <video src={source} className={state === 'ready' ? 'thumb-ready' : undefined}
-          preload="metadata" muted playsInline aria-hidden="true"
-          onLoadedMetadata={({ currentTarget: video }) => {
-            if (Number.isFinite(video.duration) && video.duration > 0) {
-              video.currentTime = Math.min(.5, video.duration / 2);
-            }
-          }}
-          onLoadedData={showFrame} onSeeked={showFrame} onCanPlay={showFrame}
-          onError={() => setState('unavailable')} />
+      {source && !failed && (
+        <img src={source} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
       )}
     </>
   );
@@ -33,7 +22,7 @@ function ClipThumbnail({ source }) {
 
 export default function ClipCard({ clip, children }) {
   const clipPath = `/clips/${clip._id}${clip.status === 'draft' ? '/edit' : ''}`;
-  const source = fileUrl(clip.originalFile);
+  const source = fileUrl(clip.thumbnailUrl);
   return (
     <article className="card">
       <Link to={clipPath} className="thumb" aria-label={clip.title}>

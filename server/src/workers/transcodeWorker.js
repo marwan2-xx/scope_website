@@ -7,6 +7,7 @@ const media = require('../utils/mediaStorage');
 const Clip = require('../models/Clip');
 const redisConnection = require('../config/redis');
 const { transcodeToHls } = require('../utils/hlsTranscoder');
+const generateClipThumbnail = require('../utils/clipThumbnail');
 const { renderEdits, hasVideoEdits } = require('../utils/videoEdits');
 
 const serverRoot = path.join(__dirname, '..', '..');
@@ -40,6 +41,7 @@ async function renderClipEdit({ clipId, editRevision }) {
         inputPath = await renderEdits(original, temporary, clip.videoEdits);
       }
       await transcodeToHls({ inputPath, outDir });
+      await generateClipThumbnail(inputPath, path.join(outDir, 'thumbnail.jpg'));
       if (temporary) {
         replacement = `/uploads/raw/${clip.id}-${version}.mp4`;
         const destination = path.join(serverRoot, replacement.slice(1));
@@ -55,6 +57,7 @@ async function renderClipEdit({ clipId, editRevision }) {
       $set: {
         status: 'ready', editStatus: 'ready', errorMessage: '',
         hlsMasterPlaylist: `/${relativeDir}/master.m3u8`,
+        thumbnailUrl: `/${relativeDir}/thumbnail.jpg`,
         ...(replacement && { originalFile: replacement, supersededSource: clip.originalFile }),
       },
       ...(replacement && { $unset: { videoEdits: 1 } }),
@@ -103,12 +106,15 @@ try {
       const outDir = path.join(serverRoot, output.slice(1));
 
       try {
-        const { codec, renditions } = await media.withSource(originalFile, (inputPath) =>
-          transcodeToHls({ inputPath, outDir })
-        );
+        const { codec, renditions } = await media.withSource(originalFile, async (inputPath) => {
+          const playback = await transcodeToHls({ inputPath, outDir });
+          await generateClipThumbnail(inputPath, path.join(outDir, 'thumbnail.jpg'));
+          return playback;
+        });
         await media.uploadDirectory(output);
         const result = await Clip.updateOne(originalVersion, {
           status: 'ready', hlsMasterPlaylist: `${output}/master.m3u8`, errorMessage: '',
+          thumbnailUrl: `${output}/thumbnail.jpg`,
         });
         if (!result.matchedCount) await media.deleteDirectory(output);
         else console.log(`Clip ${clipId} ready (${codec}): ${renditions.map((r) => r.name).join(', ')}`);
