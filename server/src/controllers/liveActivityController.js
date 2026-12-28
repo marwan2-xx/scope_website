@@ -1,3 +1,4 @@
+const { obsEnabled } = require('../config/streaming');
 const Stream = require('../models/Stream');
 const LiveComment = require('../models/LiveComment');
 const LiveReaction = require('../models/LiveReaction');
@@ -5,7 +6,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const httpError = require('../utils/httpError');
 
 async function findStream(id) {
-  const stream = await Stream.findById(id).select('status');
+  const stream = await Stream.findOne({ _id: id, ...(!obsEnabled && { source: { $ne: 'obs' } }) }).select('status');
   if (!stream) throw httpError(404, 'Stream not found');
   return stream;
 }

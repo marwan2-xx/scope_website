@@ -1,20 +1,21 @@
+const media = require('./utils/mediaStorage');
 const express = require('express');
 const path = require('path');
 const cors = require('cors');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
-const { playbackDirectory } = require('./utils/localObs');
+const { obsEnabled } = require('./config/streaming');
 
 const app = express();
 
 app.use(cors({ origin: process.env.CLIENT_URL }));
 app.use(express.json());
 
-app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+app.use('/uploads', media.enabled ? media.serve : express.static(path.join(__dirname, '..', 'uploads')));
 
-app.get('/live/:id/:file', (req, res, next) => {
+if (obsEnabled) app.get('/live/:id/:file', (req, res, next) => {
   const { id, file } = req.params;
   if (!/^(index\.m3u8|index\d+\.ts)$/.test(file)) return next();
-  const root = playbackDirectory(id);
+  const root = require('./utils/localObs').playbackDirectory(id);
   if (!root) return next();
   res.set('Cache-Control', 'no-store');
   res.type(file.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp2t');

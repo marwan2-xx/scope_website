@@ -1,3 +1,4 @@
+const media = require('../utils/mediaStorage');
 const bcrypt = require('bcryptjs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -88,16 +89,17 @@ exports.updateAvatar = asyncHandler(async (req, res) => {
   await fs.writeFile(destination, image, { flag: 'wx' });
   let user;
   try {
+    await media.uploadFile(avatarUrl, destination);
     user = await User.findByIdAndUpdate(req.user._id, { $set: { avatarUrl } }, { returnDocument: 'before' });
     if (!user) throw httpError(404, 'User not found');
   } catch (error) {
-    await fs.unlink(destination).catch(console.error);
+    await media.deleteFile(avatarUrl).catch(console.error);
     throw error;
+  } finally {
+    if (media.enabled) await fs.rm(destination, { force: true }).catch(console.error);
   }
 
   const previous = /^\/uploads\/avatars\/([\da-f-]{36}\.(?:jpg|png|webp))$/.exec(user.avatarUrl);
-  if (previous) await fs.unlink(path.join(avatarDirectory, previous[1])).catch((error) => {
-    if (error.code !== 'ENOENT') console.error(error);
-  });
+  if (previous) await media.deleteFile(user.avatarUrl).catch(console.error);
   res.json({ user: { ...publicUser(user), avatarUrl } });
 });

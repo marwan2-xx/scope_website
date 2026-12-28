@@ -6,12 +6,12 @@ const asyncHandler = require('../utils/asyncHandler');
 const PAGE_SIZE = 12;
 const emptyTotals = { clips: 0, views: 0, likes: 0, comments: 0, peakViews: 0 };
 
-const countRelated = (model, field) => ({
+const countRelated = (model, field, filters = []) => ({
   $lookup: {
     from: model.collection.name,
     localField: '_id',
     foreignField: 'clipId',
-    pipeline: [{ $count: 'total' }],
+    pipeline: [...filters, { $count: 'total' }],
     as: field,
   },
 });
@@ -24,7 +24,7 @@ exports.getCreatorAnalytics = asyncHandler(async (req, res) => {
 
   const [data] = await Clip.aggregate([
     { $match: { uploader: req.user._id, status: 'ready' } },
-    countRelated(ClipLike, 'likeCount'),
+    countRelated(ClipLike, 'likeCount', [{ $match: { type: { $in: ['like', null] } } }]),
     countRelated(Comment, 'commentCount'),
     { $project: {
       title: 1, game: 1, createdAt: 1,

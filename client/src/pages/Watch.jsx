@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api, timeAgo } from '../api.js';
 import VideoPlayer from '../components/VideoPlayer.jsx';
+import ClipReactions from '../components/ClipReactions.jsx';
 import Comments from '../components/Comments.jsx';
 import { CreatorName } from '../components/Creator.jsx';
 import { gameTagLink } from '../components/GameField.jsx';
@@ -46,6 +47,7 @@ export default function Watch() {
         {clip.game && <> · <Link to={gameTagLink(clip.game)} className="tag-inline">{clip.game}</Link></>}
       </p>
       {clip.description && <p className="description">{clip.description}</p>}
+      <ClipReactions key={clip._id} clipId={clip._id} returnTo={`/clips/${clip._id}`} />
       <Comments clipId={clip._id} />
     </div>
   );

@@ -3,7 +3,8 @@ const { RtcTokenBuilder, RtcRole } = require('agora-token');
 const Stream = require('../models/Stream');
 const asyncHandler = require('../utils/asyncHandler');
 const httpError = require('../utils/httpError');
-const localObs = require('../utils/localObs');
+const { obsEnabled } = require('../config/streaming');
+const localObs = obsEnabled ? require('../utils/localObs') : null;
 
 function agoraCredentials() {
   const { AGORA_APP_ID: appId, AGORA_APP_CERTIFICATE: certificate } = process.env;
@@ -14,6 +15,7 @@ function agoraCredentials() {
 }
 
 function liveStreamFilter() {
+  if (!obsEnabled) return { status: 'live', source: { $ne: 'obs' } };
   return {
     status: 'live',
     $or: [{ source: { $ne: 'obs' } }, { _id: { $in: localObs.readyIds() }, source: 'obs' }],
@@ -76,6 +78,7 @@ exports.listOwnObsStreams = asyncHandler(async (req, res) => {
 });
 
 exports.createStream = asyncHandler(async (req, res) => {
+  if (!obsEnabled && req.body?.source === 'obs') throw httpError(404, 'Stream source unavailable');
   const stream = new Stream({
     title: req.body?.title,
     streamerId: req.user._id,
@@ -125,7 +128,10 @@ exports.getObsPlayback = asyncHandler(async (req, res) => {
 });
 
 exports.startStream = asyncHandler(async (req, res) => {
-  const filter = { _id: req.params.id, streamerId: req.user._id };
+  const filter = {
+    _id: req.params.id, streamerId: req.user._id,
+    ...(!obsEnabled && { source: { $ne: 'obs' } }),
+  };
   const pending = await Stream.findOne(filter);
   if (!pending || pending.status === 'ended') throw httpError(404, 'Stream is unavailable to start');
   if (pending.source === 'obs') {
@@ -148,11 +154,14 @@ exports.startStream = asyncHandler(async (req, res) => {
 });
 
 exports.endStream = asyncHandler(async (req, res) => {
-  const filter = { _id: req.params.id, streamerId: req.user._id };
+  const filter = {
+    _id: req.params.id, streamerId: req.user._id,
+    ...(!obsEnabled && { source: { $ne: 'obs' } }),
+  };
   const result = await Stream.updateOne(
     { ...filter, status: { $in: ['created', 'live'] } },
     { $set: { status: 'ended', endedAt: new Date() }, $unset: { ingressKey: 1 } }
   );
-  if (result.matchedCount) localObs.revoke(req.params.id);
+  if (result.matchedCount) localObs?.revoke(req.params.id);
   res.status(204).end();
 });

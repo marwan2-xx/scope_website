@@ -28,6 +28,10 @@ npm --prefix client run dev
 
 Open http://localhost:5173. The API health check is http://localhost:5000/api/health. To build the frontend for release, run `npm --prefix client run build`.
 
+## Course deployment
+
+See [the deployment runbook](docs/deployment.md) for Atlas, Render, Vercel, and Oracle Object Storage.
+
 ## Database design
 
 See [MongoDB collections, fields, and relationships](docs/database-design.md).
@@ -42,7 +46,7 @@ Register the account through Scope, then run `npm run make-admin -- account@exam
 
 ## OBS streaming feature
 
-Run the Scope backend on the same machine as OBS. Put FFmpeg on your PATH, or set `FFMPEG_PATH` in `server/.env` to the full path to `ffmpeg.exe`. Scope uses that installation for OBS, clip transcoding, and clip editing, with `ffprobe.exe` from the same folder. Restart the backend after switching installations. The backend listens for OBS on `rtmp://localhost:1935/live` and serves HLS through the normal Scope API host.
+OBS is available in local development only. Set `ENABLE_OBS=true` in `server/.env` and `VITE_ENABLE_OBS=true` in `client/.env`, then restart both development servers. Run the Scope backend on the same machine as OBS. Put FFmpeg on your PATH, or set `FFMPEG_PATH` in `server/.env` to the full path to `ffmpeg.exe`. Scope uses that installation for OBS, clip transcoding, and clip editing, with `ffprobe.exe` from the same folder. Restart the backend after switching installations. The backend listens for OBS on `rtmp://localhost:1935/live` and serves HLS through the normal Scope API host.
 1. On Scope's Live page, choose **OBS Studio** and select **Get OBS stream key**. Create a new key if you previously used Agora Media Gateway.
 2. In OBS, open **Settings → Stream**, select **Custom**, and paste the server and stream key from Scope. Leave **Use authentication** unchecked.
 3. Use H.264 video, AAC audio, and a two-second keyframe interval.

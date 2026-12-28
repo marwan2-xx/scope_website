@@ -3,7 +3,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const app = require('./app');
 const connectDB = require('./config/db');
-const localObs = require('./utils/localObs');
+const { obsEnabled } = require('./config/streaming');
 require('./workers/transcodeWorker');
 
 const PORT = process.env.PORT || 5000;
@@ -41,7 +41,7 @@ io.on('connection', (socket) => {
 app.set('io', io);
 
 connectDB()
-  .then(() => localObs.start())
+  .then(() => obsEnabled && require('./utils/localObs').start())
   .then(() => server.listen(PORT, () => console.log(`Server running on port ${PORT}`)))
   .catch((err) => {
     console.error('Server startup failed:', err.message);

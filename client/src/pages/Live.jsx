@@ -4,6 +4,8 @@ import { api, fileUrl } from '../api.js';
 import LiveActivity from '../components/LiveActivity.jsx';
 import { useParams } from 'react-router-dom';
 
+const obsEnabled = import.meta.env.DEV && import.meta.env.VITE_ENABLE_OBS === 'true';
+
 async function closeSession(session, onBroadcastChange) {
   session.stopPlayback?.();
   for (const track of session.tracks) track.close();
@@ -38,7 +40,7 @@ function LiveRoom({ streamId, onBroadcastChange }) {
   async function refresh() {
     await Promise.all([
       api.get('/streams').then((data) => setStreams(data.streams)),
-      api.get('/streams/mine/obs').then((data) => setOwnObsStreams(data.streams)),
+      obsEnabled && api.get('/streams/mine/obs').then((data) => setOwnObsStreams(data.streams)),
     ]).catch((err) => setError(err.message));
   }
 
@@ -64,7 +66,7 @@ function LiveRoom({ streamId, onBroadcastChange }) {
       setMode('connecting');
       api.get(`/streams/${encodeURIComponent(streamId)}`)
         .then(({ stream }) => {
-          if (mounted) join(false, stream._id, stream.source);
+          if (mounted) join(false, stream._id, obsEnabled ? stream.source : 'camera');
         })
         .catch((err) => {
           if (!mounted) return;
@@ -310,7 +312,7 @@ function LiveRoom({ streamId, onBroadcastChange }) {
       {error && <p role="alert">{error}</p>}
       {mode === 'idle' ? (
         <>
-          {ownObsStreams.length > 0 && (
+          {obsEnabled && ownObsStreams.length > 0 && (
             <>
               <h2>Your OBS broadcasts</h2>
               <ul>
@@ -327,16 +329,20 @@ function LiveRoom({ streamId, onBroadcastChange }) {
           )}
           <form className="form" onSubmit={(event) => {
             event.preventDefault();
-            if (title.trim()) join(true, undefined, source);
+            if (title.trim()) join(true, undefined, obsEnabled ? source : 'camera');
           }}>
             <label htmlFor="stream-title">Stream title</label>
             <input id="stream-title" required maxLength={100} value={title}
               onChange={(event) => setTitle(event.target.value)} />
-            <label htmlFor="stream-source">Broadcast source</label>
-            <select id="stream-source" value={source} onChange={(event) => setSource(event.target.value)}>
-              <option value="camera">Camera and microphone</option>
-              <option value="obs">OBS Studio</option>
-            </select>
+            {obsEnabled && (
+              <>
+                <label htmlFor="stream-source">Broadcast source</label>
+                <select id="stream-source" value={source} onChange={(event) => setSource(event.target.value)}>
+                  <option value="camera">Camera and microphone</option>
+                  <option value="obs">OBS Studio</option>
+                </select>
+              </>
+            )}
             <button className="btn btn-primary" disabled={!title.trim()}>
               {source === 'obs' ? 'Get OBS stream key' : 'Go live'}
             </button>
@@ -347,7 +353,7 @@ function LiveRoom({ streamId, onBroadcastChange }) {
           <ul>
             {streams.map((stream) => (
               <li key={stream._id}>
-                <button className="btn btn-ghost" onClick={() => join(false, stream._id, stream.source)}>
+                <button className="btn btn-ghost" onClick={() => join(false, stream._id, obsEnabled ? stream.source : 'camera')}>
                   Watch {stream.title}
                 </button>
                 {stream.streamerId?.username && <span> by {stream.streamerId.username}</span>}

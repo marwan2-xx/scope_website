@@ -1,5 +1,5 @@
 const fs = require('fs/promises');
-const path = require('path');
+const media = require('../utils/mediaStorage');
 const { randomUUID } = require('node:crypto');
 const Clip = require('../models/Clip');
 const Comment = require('../models/Comment');
@@ -17,12 +17,6 @@ const SORTS = {
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// urlPath looks like /uploads/raw/abc.mp4 -> delete the real file, ignore if missing
-const removeFile = (urlPath) =>
-  urlPath
-    ? fs.unlink(path.join(__dirname, '..', '..', urlPath.replace(/^\//, ''))).catch(() => {})
-    : Promise.resolve();
-
 const canModify = (clip, user) => user.role === 'admin' || clip.uploader?.equals(user._id);
 
 // POST /api/clips  (multipart: title, description, game, video)
@@ -31,6 +25,7 @@ exports.createClip = asyncHandler(async (req, res) => {
   const fileUrl = `/uploads/raw/${req.file.filename}`;
   const body = req.body || {};
   try {
+    await media.uploadFile(fileUrl, req.file.path);
     const clip = await Clip.create({
       title: body.title,
       description: body.description,
@@ -42,8 +37,10 @@ exports.createClip = asyncHandler(async (req, res) => {
 
     res.status(201).json({ clip });
   } catch (err) {
-    await removeFile(fileUrl); // don't leave orphan files when validation fails
+    await media.deleteFile(fileUrl).catch(console.error);
     throw err;
+  } finally {
+    if (media.enabled) await fs.rm(req.file.path, { force: true }).catch(console.error);
   }
 });
 
@@ -119,8 +116,7 @@ exports.updateClip = asyncHandler(async (req, res) => {
   });
   if (body.videoEdits !== undefined) {
     if (!clip.originalFile) throw httpError(400, 'The original video is unavailable');
-    const input = path.join(__dirname, '..', '..', clip.originalFile.replace(/^\//, ''));
-    const { duration } = await readSource(input);
+    const { duration } = await media.withSource(clip.originalFile, readSource);
     const videoEdits = normalizeEdits(body.videoEdits, duration);
     await clip.validate();
 
@@ -153,13 +149,14 @@ exports.deleteClip = asyncHandler(async (req, res) => {
   if (!canModify(clip, req.user)) throw httpError(403, 'You can only delete your own clips');
 
   await Promise.all([
-    removeFile(clip.originalFile),
+    clip.originalFile && media.deleteFile(clip.originalFile),
+    media.deleteDirectory(`/uploads/media/${clip.id}`),
+    media.deleteDirectory(`/uploads/edits/${clip.id}`),
+  ]);
+  await Promise.all([
     Comment.deleteMany({ clipId: clip._id }),
     ClipLike.deleteMany({ clipId: clip._id }),
     clip.deleteOne(),
   ]);
-  await fs.rm(path.join(__dirname, '..', '..', 'uploads', 'edits', clip.id), {
-    recursive: true, force: true,
-  }).catch(console.error);
   res.json({ message: 'Clip deleted' });
 });

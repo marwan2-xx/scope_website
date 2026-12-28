@@ -14,6 +14,8 @@ router.get('/:id', (req, res, next) => req.headers.authorization ? protect(req, 
 router.post('/:id/views', c.recordView);
 router.get('/:id/likes', (req, res, next) => req.headers.authorization ? protect(req, res, next) : next(), likes.getLikes);
 router.patch('/:id/likes', protect, likes.setLike);
+router.get('/:id/reactions', (req, res, next) => req.headers.authorization ? protect(req, res, next) : next(), likes.getReactions);
+router.patch('/:id/reactions', protect, likes.setReaction);
 router.post('/', protect, upload.single('video'), c.createClip);
 router.patch('/:id', protect, c.updateClip);
 router.delete('/:id', protect, c.deleteClip);
