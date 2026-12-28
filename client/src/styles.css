@@ -27,7 +27,7 @@ body {
   height: 100%;
   z-index: -1;
   pointer-events: none;
-  opacity: .13;
+  opacity: .08;
 }
 h1, h2, h3, .logo { font-family: 'Chakra Petch', sans-serif; letter-spacing: .01em; }
 h1 { font-size: 1.9rem; margin: 0 0 .5rem; }
