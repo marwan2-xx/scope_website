@@ -30,7 +30,7 @@ Open http://localhost:5173. The API health check is http://localhost:5000/api/he
 
 ## Course deployment
 
-See [the deployment runbook](docs/deployment.md) for Atlas, Render, Vercel, and Oracle Object Storage.
+See [the deployment runbook](docs/deployment.md) for Atlas, Render, Vercel, and Cloudflare R2.
 
 ## Database design
 

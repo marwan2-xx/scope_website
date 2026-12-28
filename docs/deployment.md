@@ -1,15 +1,19 @@
 # Deploy Scope for NETW708
 
-Use MongoDB Atlas for the database, Render for the API and Redis, Vercel for the React site, and a private Oracle Cloud Infrastructure Object Storage bucket for uploads. The course guide uses the branch named `main`. To deploy this branch directly, select `deployment` in Render and as the Vercel production branch. To follow the guide's branch setting literally, merge the verified deployment changes into `main` first.
+Use MongoDB Atlas for the database, Render for the API and Redis, Vercel for the React site, and a private Cloudflare R2 Standard bucket for uploads. The course guide uses the branch named `main`. To deploy this branch directly, select `deployment` in Render and as the Vercel production branch. To follow the guide's branch setting literally, merge the verified deployment changes into `main` first.
 
 ## MongoDB Atlas and the existing media
 
 1. Create or select a free Atlas cluster. Create a database user for Scope and allow the Render service's outbound network ranges in the Atlas IP access list. Use `scope` in the driver's connection string.
 2. To keep existing clips, import the corresponding database along with the files. A fresh Atlas database has no records pointing to the migrated media. For example, with MongoDB Database Tools installed, run `mongodump --uri "mongodb://localhost:27017/scope" --archive=scope.archive --gzip`. Restore with `mongorestore --uri "$env:SCOPE_ATLAS_URI" --archive=scope.archive --gzip --nsInclude "scope.*"` in PowerShell. Use an empty destination database for this migration, keep the archive outside Git, and allow the migration machine's IP in Atlas while you restore.
-3. In OCI, create a private Standard Object Storage bucket. Create a Customer Secret Key for an OCI user authorized to list, read, write, and delete objects in that bucket. Set the five OCI variables below in the local ignored `server/.env` and in Render. Use the bucket's region and the path-style S3 compatibility endpoint shown by Oracle. The endpoint includes the namespace and region, with no bucket suffix.
-4. Stop local writes while taking the database backup and uploading media so the records match the files. From the repo root, run `npm --prefix server ci` and `npm --prefix server run migrate-uploads`. The command copies full videos from `server/uploads/raw`, HLS playlists and segments from `server/uploads/media`, and profile pictures from `server/uploads/avatars`. It preserves the stored paths and can be rerun against the same bucket. Keep the local copy until you verify playback on the live site.
+3. In the Cloudflare dashboard, open **R2 Object Storage → Manage API Tokens**. Create an account token with **Object Read & Write**, scoped to the Scope bucket. In the bucket settings, confirm **Standard** storage and keep public access disabled. Save the S3 endpoint, Access Key ID, and Secret Access Key in ignored `server/.env` and in Render using the R2 variables below.
+4. Stop local writes while taking the database backup and uploading media so the records match the files. After restoring the database to Atlas, run `npm --prefix server ci` and `npm --prefix server run migrate-uploads` from the repo root. For this command, set `MONGO_URI` to the same Atlas database Render will use so upload reservations and runtime requests count against the same limits. The command copies `server/uploads/raw`, `server/uploads/media`, and `server/uploads/avatars`, preserving every stored path. Keep the local copy until you verify playback on the live site.
 
-[Atlas connection setup](https://www.mongodb.com/docs/atlas/connect-to-database-deployment/) · [Oracle S3 compatibility and Customer Secret Keys](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/s3compatibleapi.htm)
+[Atlas connection setup](https://www.mongodb.com/docs/atlas/connect-to-database-deployment/) · [Cloudflare R2 API tokens](https://developers.cloudflare.com/r2/api/tokens/)
+
+Cloudflare includes 10 GB-month of Standard storage, 1 million Class A requests, and 10 million Class B requests per month. Scope uses lower limits of 9 GB of reserved storage bytes, 325,000 Class A requests, and 3.25 million Class B requests per UTC calendar month. The storage counter includes existing bucket contents when first initialized and keeps reservations after deletion or failed uploads. The migration checks hashes before uploading, so an interrupted run can resume without re-uploading identical files it already copied. Use the same Atlas database and private bucket for all Scope processes and preserve the `r2budgets` collection. Usage by other tools and buckets can still affect the account-wide bill. Cloudflare budget alerts send notifications and do not stop usage.
+
+[R2 pricing](https://developers.cloudflare.com/r2/pricing/) · [Cloudflare budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/)
 
 ## Render
 
@@ -24,10 +28,9 @@ Create a Free Render Key Value instance and a Free Web Service in the same regio
 | `REDIS_HOST`, `REDIS_PORT` | Host and port from the same-region Key Value internal URL |
 | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE` | Agora credentials for camera and microphone broadcasting |
 | `FFMPEG_PATH` | `/usr/bin/ffmpeg` |
-| `OCI_BUCKET` | Private bucket name |
-| `OCI_ENDPOINT` | Path-style S3 compatibility endpoint from OCI |
-| `OCI_REGION` | Region identifier, such as `us-ashburn-1` |
-| `OCI_ACCESS_KEY`, `OCI_SECRET_KEY` | Customer Secret Key pair |
+| `R2_BUCKET` | Private Standard bucket name |
+| `R2_ENDPOINT` | Bucket’s S3 endpoint, usually `https://<account-id>.r2.cloudflarestorage.com`, without the bucket suffix |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Bucket-scoped R2 S3 credentials |
 
 Verify the Render URL at `/api/health`. Media delivery passes through the API from the private bucket, so the bucket stays private and HLS playlist and segment URLs keep working. FFmpeg uses local temporary space while processing. Free Render instances have memory and traffic limits, so test with a short clip before trying large uploads or running a public demo.
 
