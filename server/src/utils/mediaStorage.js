@@ -29,7 +29,7 @@ const types = {
 };
 
 function objectKey(url) {
-  if (typeof url !== 'string' || !/^\/(?:uploads\/(?:raw|media)|avatars)(\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)?)*$/.test(url)) {
+  if (typeof url !== 'string' || !/^\/uploads\/(?:raw|media|avatars)(\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)?)*$/.test(url)) {
     throw new Error('Invalid media path');
   }
   return url.slice(1);

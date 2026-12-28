@@ -4,7 +4,6 @@ dist/
 .env.*
 !.env.example
 server/uploads/
-server/avatars/
 server/.obs-media/
 *.mp4
 *.log

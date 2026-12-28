@@ -11,7 +11,6 @@ app.use(cors({ origin: process.env.CLIENT_URL }));
 app.use(express.json());
 
 app.use('/uploads', media.enabled ? media.serve : express.static(path.join(__dirname, '..', 'uploads')));
-app.use('/avatars', media.enabled ? media.serve : express.static(path.join(__dirname, '..', 'avatars')));
 
 if (obsEnabled) app.get('/live/:id/:file', (req, res, next) => {
   const { id, file } = req.params;

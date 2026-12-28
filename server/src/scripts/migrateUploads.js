@@ -6,7 +6,7 @@ const media = require('../utils/mediaStorage');
 async function migrate() {
   if (!media.enabled) throw new Error('Configure OCI Object Storage before migrating uploads');
   const root = path.join(__dirname, '../..');
-  for (const directory of ['uploads/raw', 'uploads/media', 'avatars']) {
+  for (const directory of ['uploads/raw', 'uploads/media', 'uploads/avatars']) {
     const info = await fs.stat(path.join(root, directory)).catch((error) => {
       if (error.code !== 'ENOENT') throw error;
       return null;

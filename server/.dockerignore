@@ -1,6 +1,5 @@
 node_modules
 uploads
-avatars
 .obs-media
 .env
 .env.*

@@ -79,7 +79,7 @@ exports.updateMe = asyncHandler(async (req, res) => {
   res.json({ user: publicUser(req.user) });
 });
 
-const avatarDirectory = path.join(__dirname, '..', '..', 'avatars');
+const avatarDirectory = path.join(__dirname, '..', '..', 'uploads', 'avatars');
 
 exports.updateAvatar = asyncHandler(async (req, res) => {
   const image = req.file?.buffer;
@@ -90,7 +90,7 @@ exports.updateAvatar = asyncHandler(async (req, res) => {
   if (!extension) throw httpError(400, 'Choose a JPEG, PNG, or WebP image');
 
   const filename = `${randomUUID()}.${extension}`;
-  const avatarUrl = `/avatars/${filename}`;
+  const avatarUrl = `/uploads/avatars/${filename}`;
   const destination = path.join(avatarDirectory, filename);
   await fs.mkdir(avatarDirectory, { recursive: true });
   await fs.writeFile(destination, image, { flag: 'wx' });
@@ -106,7 +106,7 @@ exports.updateAvatar = asyncHandler(async (req, res) => {
     if (media.enabled) await fs.rm(destination, { force: true }).catch(console.error);
   }
 
-  const previous = /^\/avatars\/([\da-f-]{36}\.(?:jpg|png|webp))$/.exec(user.avatarUrl);
+  const previous = /^\/uploads\/avatars\/([\da-f-]{36}\.(?:jpg|png|webp))$/.exec(user.avatarUrl);
   if (previous) await media.deleteFile(user.avatarUrl).catch(console.error);
   res.json({ user: { ...publicUser(user), avatarUrl } });
 });
