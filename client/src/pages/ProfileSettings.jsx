@@ -66,10 +66,27 @@ export default function ProfileSettings({ preferences = false }) {
   const { user, updateProfile } = useAuth();
   const toast = useToast();
   const [value, setValue] = useState(preferences ? user.clipSort || 'newest' : user.username);
-  const [preferredGame, setPreferredGame] = useState(user.preferredGame ?? '');
+  const [preferredGames, setPreferredGames] = useState(() =>
+    user.preferredGames ?? (user.preferredGame ? [user.preferredGame] : []));
+  const [gameTitle, setGameTitle] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const title = preferences ? 'Content Preferences' : 'Edit Profile';
+  const canAddGame = !saving && preferredGames.length < 10 && gameTitle.trim() &&
+    !preferredGames.some((game) => game.toLowerCase() === gameTitle.trim().toLowerCase());
+
+  const addGame = () => {
+    if (!canAddGame) return;
+    setPreferredGames([...preferredGames, gameTitle.trim()]);
+    setGameTitle('');
+  };
+
+  const moveGame = (index, direction) => {
+    const next = [...preferredGames];
+    const target = index + direction;
+    [next[index], next[target]] = [next[target], next[index]];
+    setPreferredGames(next);
+  };
 
   const save = async (event) => {
     event.preventDefault();
@@ -77,7 +94,7 @@ export default function ProfileSettings({ preferences = false }) {
     setError('');
     try {
       await updateProfile(preferences
-        ? { clipSort: value, preferredGame: preferredGame.trim() }
+        ? { clipSort: value, preferredGames }
         : { username: value.trim() });
       toast.success(preferences ? 'Preferences saved' : 'Profile updated');
     } catch (err) {
@@ -109,13 +126,43 @@ export default function ProfileSettings({ preferences = false }) {
           </label>
         )}
         {preferences && (
-          <label>Prioritize game on Home
-            <input value={preferredGame} onChange={(event) => setPreferredGame(event.target.value)}
-              list="preferred-game-options" placeholder="No preferred game" maxLength={100} disabled={saving} />
+          <div className="form">
+            <label>Priority games on Home ({preferredGames.length}/10)
+              <input value={gameTitle} onChange={(event) => setGameTitle(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  addGame();
+                }}
+                list="preferred-game-options" placeholder="Choose or type a game" maxLength={100}
+                disabled={saving || preferredGames.length === 10} />
+            </label>
             <datalist id="preferred-game-options">
               {ESPORTS_GAMES.map((game) => <option key={game} value={game} />)}
             </datalist>
-          </label>
+            <button type="button" className="btn btn-ghost" disabled={!canAddGame} onClick={addGame}>Add game</button>
+            {preferredGames.length > 0 && (
+              <ol className="preferred-games">
+                {preferredGames.map((game, index) => (
+                  <li key={game}>
+                    <div className="row preferred-game-row">
+                      <span>{game}</span>
+                      <div className="row">
+                        <button type="button" className="btn btn-sm btn-ghost" aria-label={`Move ${game} up`}
+                          disabled={saving || index === 0} onClick={() => moveGame(index, -1)}>↑</button>
+                        <button type="button" className="btn btn-sm btn-ghost" aria-label={`Move ${game} down`}
+                          disabled={saving || index === preferredGames.length - 1} onClick={() => moveGame(index, 1)}>↓</button>
+                        <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove ${game}`}
+                          disabled={saving} onClick={() => setPreferredGames(preferredGames.filter((title) => title !== game))}>
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
         )}
         <button className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
         </form>

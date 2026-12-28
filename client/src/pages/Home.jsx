@@ -16,7 +16,8 @@ export default function Home() {
   const page = Math.max(1, parseInt(params.get('page'), 10) || 1);
   const [sortOverride, setSort] = useState(null);
   const sort = sortOverride ?? user?.clipSort ?? 'newest';
-  const preferredGame = game ? '' : user?.preferredGame ?? '';
+  const preferredGames = user?.preferredGames;
+  const legacyPreferredGame = user?.preferredGame;
   const [data, setData] = useState({ clips: [], pages: 0, total: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -37,7 +38,9 @@ export default function Home() {
     const params = new URLSearchParams({ sort, page, limit: 12 });
     if (search) params.set('q', search);
     if (game) params.set('game', game);
-    if (preferredGame) params.set('preferredGame', preferredGame);
+    else for (const title of preferredGames ?? (legacyPreferredGame ? [legacyPreferredGame] : [])) {
+      params.append('preferredGame', title);
+    }
     const timer = setTimeout(() => {
       api.get(`/clips?${params}`)
         .then((d) => !cancelled && setData(d))
@@ -45,7 +48,7 @@ export default function Home() {
         .finally(() => !cancelled && setLoading(false));
     }, search ? 350 : 0);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [search, game, preferredGame, sort, page, tick]);
+  }, [search, game, preferredGames, legacyPreferredGame, sort, page, tick]);
 
   const filtered = search || game;
 

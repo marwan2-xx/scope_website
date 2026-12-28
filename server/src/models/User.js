@@ -22,6 +22,7 @@ const userSchema = new mongoose.Schema(
     avatarUrl: { type: String, default: '' },
     clipSort: { type: String, enum: ['newest', 'popular', 'oldest'], default: 'newest' },
     preferredGame: { type: String, trim: true, maxlength: 100, default: '' },
+    preferredGames: { type: [String], default: undefined },
   },
   { timestamps: true }
 );

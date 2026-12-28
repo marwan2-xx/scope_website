@@ -78,6 +78,8 @@ main.container:has(.live-layout) { width: calc(100% - 2 * var(--page-gutter)); }
 /* layout helpers */
 .row { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
 .row.end { justify-content: flex-end; }
+.preferred-games { display: grid; gap: .5rem; margin: 0; padding-inline-start: 1.5rem; }
+.preferred-game-row { justify-content: space-between; overflow-wrap: anywhere; }
 .row.between { justify-content: space-between; margin-bottom: 1.25rem; }
 .grow { flex: 1; min-width: 200px; }
 

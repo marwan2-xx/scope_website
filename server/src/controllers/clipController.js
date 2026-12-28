@@ -3,6 +3,7 @@ const media = require('../utils/mediaStorage');
 const { randomUUID } = require('node:crypto');
 const Clip = require('../models/Clip');
 const User = require('../models/User');
+const normalizePreferredGames = require('../utils/preferredGames');
 const Comment = require('../models/Comment');
 const ClipLike = require('../models/ClipLike');
 const httpError = require('../utils/httpError');
@@ -79,19 +80,25 @@ async function listClips(req, res, filter, matchUploaderNames = false) {
 
   const order = SORTS[sort] || SORTS.newest;
   const skip = (page - 1) * limit;
-  const priority = typeof preferredGame === 'string' ? preferredGame.trim() : '';
-  const prioritize = matchUploaderNames && !game && uploader === undefined && priority && priority.length <= 100;
+  const priorities = normalizePreferredGames([preferredGame ?? []].flat()) ?? [];
+  const prioritize = matchUploaderNames && !game && uploader === undefined && priorities.length > 0;
   const clipsQuery = prioritize
     ? Clip.aggregate([
       { $match: filter },
-      { $set: { preferred: { $regexMatch: {
-        input: { $ifNull: ['$game', ''] },
-        regex: new RegExp(`^${escapeRegex(priority)}$`, 'i'),
+      { $set: { gamePriority: { $switch: {
+        branches: priorities.map((title, index) => ({
+          case: { $regexMatch: {
+            input: { $ifNull: ['$game', ''] },
+            regex: new RegExp(`^${escapeRegex(title)}$`, 'i'),
+          } },
+          then: index,
+        })),
+        default: priorities.length,
       } } } },
-      { $sort: { preferred: -1, ...order, _id: 1 } },
+      { $sort: { gamePriority: 1, ...order, _id: 1 } },
       { $skip: skip },
       { $limit: limit },
-      { $unset: 'preferred' },
+      { $unset: 'gamePriority' },
     ]).then((results) => Clip.populate(results, { path: 'uploader', select: 'username avatarUrl' }))
     : Clip.find(filter).sort(order).skip(skip).limit(limit).populate('uploader', 'username avatarUrl');
   const [clips, total] = await Promise.all([clipsQuery, Clip.countDocuments(filter)]);

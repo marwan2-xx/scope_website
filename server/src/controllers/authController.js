@@ -8,6 +8,7 @@ const User = require('../models/User');
 const httpError = require('../utils/httpError');
 const asyncHandler = require('../utils/asyncHandler');
 const { isStrongPassword } = require('../utils/validators');
+const normalizePreferredGames = require('../utils/preferredGames');
 
 const signToken = (user) =>
   jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
@@ -21,7 +22,8 @@ const publicUser = (user) => ({
   role: user.role,
   avatarUrl: user.avatarUrl,
   clipSort: user.clipSort,
-  preferredGame: user.preferredGame,
+  preferredGame: user.preferredGames?.[0] ?? (user.preferredGames ? '' : user.preferredGame),
+  preferredGames: user.preferredGames ?? (user.preferredGame ? [user.preferredGame] : []),
 });
 
 // POST /api/auth/register
@@ -60,7 +62,7 @@ exports.logout = (req, res) => res.json({ message: 'Logged out' });
 exports.me = (req, res) => res.json({ user: publicUser(req.user) });
 
 exports.updateMe = asyncHandler(async (req, res) => {
-  const { username, clipSort, preferredGame } = req.body || {};
+  const { username, clipSort, preferredGame, preferredGames } = req.body || {};
   if (username !== undefined) {
     if (typeof username !== 'string') throw httpError(400, 'Enter a username');
     req.user.username = username;
@@ -69,11 +71,15 @@ exports.updateMe = asyncHandler(async (req, res) => {
     if (!['newest', 'popular', 'oldest'].includes(clipSort)) throw httpError(400, 'Choose a clip sort order');
     req.user.clipSort = clipSort;
   }
-  if (preferredGame !== undefined) {
-    if (typeof preferredGame !== 'string' || preferredGame.trim().length > 100) {
-      throw httpError(400, 'Enter a game title of up to 100 characters');
+  if (preferredGames !== undefined || preferredGame !== undefined) {
+    const requested = preferredGames !== undefined ? preferredGames
+      : typeof preferredGame === 'string' && !preferredGame.trim() ? [] : [preferredGame];
+    const titles = normalizePreferredGames(requested);
+    if (!titles) {
+      throw httpError(400, 'Enter up to 10 distinct game titles of 1–100 characters');
     }
-    req.user.preferredGame = preferredGame.trim();
+    req.user.preferredGames = titles;
+    req.user.preferredGame = undefined;
   }
   await req.user.save();
   res.json({ user: publicUser(req.user) });
