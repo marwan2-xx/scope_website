@@ -5,6 +5,7 @@ const os = require('node:os');
 const { randomUUID } = require('node:crypto');
 const media = require('../utils/mediaStorage');
 const Clip = require('../models/Clip');
+const redisConnection = require('../config/redis');
 const { transcodeToHls } = require('../utils/hlsTranscoder');
 const { renderEdits, hasVideoEdits } = require('../utils/videoEdits');
 
@@ -81,12 +82,6 @@ async function renderClipEdit({ clipId, editRevision }) {
   await deleteSupersededSource(published);
 }
 
-const connection = {
-  host: process.env.REDIS_HOST || 'localhost',
-  port: process.env.REDIS_PORT || 6379,
-  maxRetriesPerRequest: null,
-};
-
 let transcodeWorker = null;
 
 try {
@@ -126,7 +121,7 @@ try {
         if (media.enabled) await fs.rm(outDir, { recursive: true, force: true }).catch(console.error);
       }
     },
-    { connection }
+    { connection: redisConnection(), drainDelay: process.env.REDIS_URL ? 30 : 5 }
   );
 
   transcodeWorker.on('completed', (job) => {
@@ -138,7 +133,7 @@ try {
   });
 
   transcodeWorker.on('error', (err) => {
-    console.warn('Redis Worker connection warning (ensure Redis is running on port 6379):', err.message);
+    console.warn('Redis worker connection warning:', err.message);
   });
 } catch (err) {
   console.warn('Could not initialize BullMQ worker:', err.message);

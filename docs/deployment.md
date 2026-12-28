@@ -17,7 +17,7 @@ Cloudflare includes 10 GB-month of Standard storage, 1 million Class A requests,
 
 ## Render
 
-Create a Free Render Key Value instance and a Free Web Service in the same region. Use the GitHub repository, root directory `server`, Docker runtime, Dockerfile path `./Dockerfile`, and health check path `/api/health`. The Dockerfile installs FFmpeg and FFprobe. The server uses Render's injected `PORT`.
+Create a Free Render Web Service. For Redis without a credit card, create an Upstash Redis database on the Free plan and copy its TLS connection URL from **Connect → TCP**. Alternatively, use a Render Key Value instance in the same region as the API. Use the GitHub repository, root directory `server`, Docker runtime, Dockerfile path `./Dockerfile`, and health check path `/api/health`. The Dockerfile installs FFmpeg and FFprobe. The server uses Render's injected `PORT`.
 
 | Environment variable | Value |
 | --- | --- |
@@ -25,7 +25,8 @@ Create a Free Render Key Value instance and a Free Web Service in the same regio
 | `MONGO_URI` | Atlas URI for the Scope database |
 | `JWT_SECRET` | A private random secret |
 | `CLIENT_URL` | Final Vercel production origin, without a trailing slash |
-| `REDIS_HOST`, `REDIS_PORT` | Host and port from the same-region Key Value internal URL |
+| `REDIS_URL` | Upstash TCP URL starting with `rediss://` |
+| `REDIS_HOST`, `REDIS_PORT` | Host and port from Render Key Value when `REDIS_URL` is empty |
 | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE` | Agora credentials for camera and microphone broadcasting |
 | `FFMPEG_PATH` | `/usr/bin/ffmpeg` |
 | `R2_BUCKET` | Private Standard bucket name |
