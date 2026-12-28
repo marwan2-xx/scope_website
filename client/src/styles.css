@@ -19,6 +19,16 @@ body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 400 1rem/1.5 'Figtree', system-ui, sans-serif;
 }
+#root { isolation: isolate; }
+.scope-backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .13;
+}
 h1, h2, h3, .logo { font-family: 'Chakra Petch', sans-serif; letter-spacing: .01em; }
 h1 { font-size: 1.9rem; margin: 0 0 .5rem; }
 h2 { font-size: 1.25rem; margin: 0 0 1rem; }
