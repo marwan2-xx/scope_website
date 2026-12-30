@@ -23,8 +23,10 @@ const canModify = (clip, user) => user.role === 'admin' || clip.uploader?.equals
 
 function queueEdit(clip) {
   return transcodeQueue.add('render-edit', { clipId: clip.id, editRevision: clip.editRevision }, {
-    attempts: 3,
+    attempts: 2,
     backoff: { type: 'exponential', delay: 2000 },
+    removeOnComplete: true,
+    removeOnFail: { count: 20, age: 86_400 },
   });
 }
 

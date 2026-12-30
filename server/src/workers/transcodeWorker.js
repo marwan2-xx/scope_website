@@ -86,7 +86,7 @@ async function renderClipEdit({ clipId, editRevision }) {
 }
 
 let transcodeWorker = null;
-
+const isRemoteRedis = Boolean(process.env.REDIS_URL);
 try {
   transcodeWorker = new Worker(
     'transcode',
@@ -127,7 +127,15 @@ try {
         if (media.enabled) await fs.rm(outDir, { recursive: true, force: true }).catch(console.error);
       }
     },
-    { connection: redisConnection(), drainDelay: process.env.REDIS_URL ? 30 : 5 }
+    {
+      connection: redisConnection(),
+      concurrency: 1,
+      drainDelay: isRemoteRedis ? 300 : 5,
+      lockDuration: isRemoteRedis ? 300_000 : 30_000,
+      ...(isRemoteRedis && {
+        stalledInterval: 600_000,
+      }),
+    }
   );
 
   transcodeWorker.on('completed', (job) => {

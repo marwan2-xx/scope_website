@@ -4,7 +4,7 @@ const { Server } = require('socket.io');
 const app = require('./app');
 const connectDB = require('./config/db');
 const { obsEnabled } = require('./config/streaming');
-require('./workers/transcodeWorker');
+const transcodeWorker = require('./workers/transcodeWorker');
 
 const PORT = process.env.PORT || 5000;
 const server = http.createServer(app);
@@ -47,3 +47,22 @@ connectDB()
     console.error('Server startup failed:', err.message);
     process.exit(1);
   });
+
+let shuttingDown = false;
+const shutdown = async () => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  try {
+    if (transcodeWorker) {
+      await transcodeWorker.pause();
+      await transcodeWorker.close();
+    }
+  } catch (err) {
+    console.error('Worker shutdown failed:', err.message);
+  } finally {
+    io.close(() => process.exit(0));
+  }
+};
+
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);
