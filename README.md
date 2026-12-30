@@ -97,7 +97,3 @@ Register the account through Scope, then run `npm run make-admin -- account@exam
 ## Database design
 
 See [MongoDB collections, fields, and relationships](docs/database-design.md).
-
-## Team members
-
-Add the three team members’ names and actual contributions before submission.
