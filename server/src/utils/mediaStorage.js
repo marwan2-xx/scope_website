@@ -6,7 +6,7 @@ const { pipeline } = require('node:stream/promises');
 const { createHash } = require('node:crypto');
 const {
   S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand,
-  DeleteObjectCommand, ListObjectsV2Command,
+  DeleteObjectCommand, DeleteObjectsCommand, ListObjectsV2Command,
 } = require('@aws-sdk/client-s3');
 const createR2Budget = require('./r2Budget');
 
@@ -114,6 +114,8 @@ async function withSource(url, consume) {
 
 async function deleteFile(url) {
   const key = objectKey(url);
+  // Cloudflare R2 DeleteObject is free (neither Class A nor Class B), so skip reserveRequest('write')
+  // to preserve monthly Class A quota and allow cleanup even when write quota is exhausted.
   if (client) await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
   await fs.rm(path.join(root, key), { force: true });
 }
@@ -124,8 +126,18 @@ async function deleteDirectory(url) {
     let token;
     do {
       const page = await listObjects({ Prefix: key + '/', ContinuationToken: token });
-      for (const object of page.Contents || []) {
-        await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: object.Key }));
+      const keys = (page.Contents || []).map(({ Key }) => ({ Key }));
+      // DeleteObjects (up to 1,000 keys per request) is also a free operation on Cloudflare R2.
+      for (let i = 0; i < keys.length; i += 1000) {
+        const result = await client.send(new DeleteObjectsCommand({
+          Bucket: bucket,
+          Delete: { Objects: keys.slice(i, i + 1000), Quiet: true },
+        }));
+        if (result.Errors?.length) {
+          const error = new Error(`Failed to delete ${result.Errors.length} object(s): ${result.Errors[0].Key}`);
+          error.$metadata = { httpStatusCode: result.$metadata?.httpStatusCode };
+          throw error;
+        }
       }
       token = page.NextContinuationToken;
     } while (token);

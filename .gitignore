@@ -11,3 +11,4 @@ server/.obs-media/
 .codegraph/codegraph.db
 GEMINI.md
 AGENTS.md
+opencode.json

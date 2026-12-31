@@ -3,8 +3,28 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { Empty, ErrorBox, Loading } from '../components/States.jsx';
 
-const METRICS = [['clips', 'Published clips'], ['views', 'Views'], ['likes', 'Likes'], ['comments', 'Comments']];
+const REACTIONS = [
+  ['like', 'Like', '👍'],
+  ['love', 'Love', '❤️'],
+  ['fire', 'Fire', '🔥'],
+  ['laugh', 'Laugh', '😂'],
+];
+
+const METRICS = [['clips', 'Published clips'], ['views', 'Views'], ['reactions', 'Reactions'], ['comments', 'Comments']];
 const number = new Intl.NumberFormat();
+
+function ReactionBreakdown({ counts, align = 'start' }) {
+  const items = REACTIONS.filter(([type]) => (counts?.[type] ?? 0) > 0);
+  if (!items.length) return null;
+  const label = items.map(([type, name]) => `${counts[type]} ${name}`).join(', ');
+  return (
+    <span className={`muted small analytics-reactions${align === 'end' ? ' end' : ''}`} aria-label={label}>
+      {items.map(([type, , emoji]) => (
+        <span key={type} aria-hidden="true">{emoji} {number.format(counts[type])}</span>
+      ))}
+    </span>
+  );
+}
 
 export default function CreatorAnalytics() {
   const [data, setData] = useState(null);
@@ -49,6 +69,7 @@ export default function CreatorAnalytics() {
             <div className="panel" key={key}>
               <dt>{label}</dt>
               <dd>{number.format(data.totals[key])}</dd>
+              {key === 'reactions' && <ReactionBreakdown counts={data.totals.reactionCounts} />}
             </div>
           ))}
         </dl>
@@ -74,7 +95,7 @@ export default function CreatorAnalytics() {
                   <tr>
                     <th scope="col">Clip</th>
                     <th scope="col">Views</th>
-                    <th scope="col">Likes</th>
+                    <th scope="col">Reactions</th>
                     <th scope="col">Comments</th>
                   </tr>
                 </thead>
@@ -95,7 +116,10 @@ export default function CreatorAnalytics() {
                           <span>{number.format(clip.views)}</span>
                         </div>
                       </td>
-                      <td>{number.format(clip.likes)}</td>
+                      <td>
+                        <div>{number.format(clip.reactions ?? 0)}</div>
+                        <ReactionBreakdown counts={clip.reactionCounts} align="end" />
+                      </td>
                       <td>{number.format(clip.comments)}</td>
                     </tr>
                   ))}

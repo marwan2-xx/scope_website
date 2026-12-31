@@ -306,6 +306,8 @@ textarea { resize: vertical; }
 .analytics-views { display: flex; justify-content: flex-end; align-items: center; gap: .6rem; }
 .analytics-bar { width: clamp(2rem, 8vw, 8rem); height: .35rem; background: var(--bg); border-radius: 1rem; overflow: hidden; }
 .analytics-bar span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.analytics-reactions { display: flex; flex-wrap: wrap; gap: .25rem .5rem; margin-top: .25rem; font-variant-numeric: tabular-nums; }
+.analytics-reactions.end { justify-content: flex-end; }
 
 /* Shorts feed */
 #root:has(.shorts-page) { height: 100dvh; display: flex; flex-direction: column; }
