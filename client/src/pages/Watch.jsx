@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api, timeAgo } from '../api.js';
 import VideoPlayer from '../components/VideoPlayer.jsx';
 import ClipReactions from '../components/ClipReactions.jsx';
@@ -10,6 +10,7 @@ import { Loading, ErrorBox } from '../components/States.jsx';
 
 export default function Watch() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [clip, setClip] = useState(null);
   const [error, setError] = useState('');
 
@@ -25,6 +26,11 @@ export default function Watch() {
   if (error) return <ErrorBox message={error} />;
   if (!clip || clip._id !== id) return <Loading />;
 
+  const goBack = () => {
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate('/');
+  };
+
   const recordView = () => {
     api.post(`/clips/${id}/views`)
       .then(({ views }) => {
@@ -39,6 +45,11 @@ export default function Watch() {
 
   return (
     <div className="watch">
+      <div className="watch-back">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={goBack} title="Back to previous page">
+          <span aria-hidden="true">←</span> Back
+        </button>
+      </div>
       <VideoPlayer key={clip._id} clip={clip} onFirstPlayback={recordView} />
       <div className="row watch-heading">
         <h1 className="watch-title">{clip.title}</h1>
