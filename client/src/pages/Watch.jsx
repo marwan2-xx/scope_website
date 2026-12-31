@@ -46,8 +46,8 @@ export default function Watch() {
   return (
     <div className="watch">
       <div className="watch-back">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={goBack} title="Back to previous page">
-          <span aria-hidden="true">←</span> Back
+        <button type="button" className="btn btn-ghost watch-back-button" onClick={goBack} title="Back to previous page">
+          <span className="watch-back-icon" aria-hidden="true">←</span> Back
         </button>
       </div>
       <VideoPlayer key={clip._id} clip={clip} onFirstPlayback={recordView} />

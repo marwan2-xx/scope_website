@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import ClipCard from '../components/ClipCard.jsx';
 import { CreatorAvatar } from '../components/Creator.jsx';
 import { Empty, ErrorBox, Loading } from '../components/States.jsx';
+import { usePersistentState, useWindowScrollRestoration } from '../useHistoryMemory.js';
 
 export default function PublicProfile() {
   const { id } = useParams();
@@ -13,9 +14,10 @@ export default function PublicProfile() {
 function Profile({ id }) {
   const [profile, setProfile] = useState(null);
   const [data, setData] = useState(null);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = usePersistentState('page', 1);
   const [retry, setRetry] = useState(0);
   const [error, setError] = useState('');
+  useWindowScrollRestoration(Boolean(data));
 
   useEffect(() => {
     let current = true;

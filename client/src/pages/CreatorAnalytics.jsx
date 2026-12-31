@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { Empty, ErrorBox, Loading } from '../components/States.jsx';
+import { usePersistentState, useWindowScrollRestoration } from '../useHistoryMemory.js';
 
 const REACTIONS = [
   ['like', 'Like', '👍'],
@@ -30,9 +31,10 @@ export default function CreatorAnalytics() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [sort, setSort] = useState('views');
-  const [page, setPage] = useState(1);
+  const [sort, setSort] = usePersistentState('sort', 'views');
+  const [page, setPage] = usePersistentState('page', 1);
   const [revision, setRevision] = useState(0);
+  useWindowScrollRestoration(!loading && Boolean(data));
   const refresh = () => setRevision((current) => current + 1);
 
   useEffect(() => {

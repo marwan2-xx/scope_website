@@ -229,7 +229,18 @@ textarea { resize: vertical; }
 
 /* watch page */
 .watch { max-width: 74rem; margin-inline: auto; }
-.watch-back { margin: 0 0 .75rem; }
+.watch-back { margin: 0 0 1rem; }
+.watch-back-button { gap: .55rem; padding-inline: 1.1rem; }
+.watch-back-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--surface-2);
+  font-size: 1.35rem;
+  line-height: 1;
+}
 .player { position: relative; background: #000; border-radius: var(--radius); overflow: hidden; }
 .player video { width: 100%; max-height: 70vh; display: block; }
 .live-layout {

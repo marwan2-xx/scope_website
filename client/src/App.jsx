@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import useReveal from './useReveal.js';
+import { ScrollToTopOnPush } from './useHistoryMemory.js';
 import Navbar from './components/Navbar.jsx';
 import ScopeBackdrop from './components/ScopeBackdrop.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
@@ -25,6 +26,7 @@ export default function App() {
   const refreshLiveStatus = useCallback(() => setLiveStatusRevision((revision) => revision + 1), []);
   return (
     <>
+      <ScrollToTopOnPush />
       <ScopeBackdrop />
       <Navbar liveStatusRevision={liveStatusRevision} />
       <main className="container" ref={page}>

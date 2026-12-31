@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { ScopeMark } from '../components/Logo.jsx';
 import { Empty, ErrorBox, Loading } from '../components/States.jsx';
 import VideoPlayer from '../components/VideoPlayer.jsx';
 import ShortActions from '../components/ShortActions.jsx';
 import Comments from '../components/Comments.jsx';
+import { usePersistentState, useElementScrollRestoration } from '../useHistoryMemory.js';
+
+const viewedClipIds = new Set();
 
 function scrollToClip(feed, index) {
   const item = feed?.children[index];
@@ -16,18 +19,21 @@ function scrollToClip(feed, index) {
 }
 
 export default function Shorts() {
+  const location = useLocation();
+  const historyScope = location.key;
   const feed = useRef(null);
-  const viewed = useRef(new Set());
+  const viewed = useRef(viewedClipIds);
   const waitingToAdvance = useRef(null);
   const [commentsId, setCommentsId] = useState(null);
-  const [clips, setClips] = useState([]);
-  const [active, setActive] = useState(0);
-  const [page, setPage] = useState(1);
-  const [loadedPage, setLoadedPage] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
+  const [clips, setClips] = usePersistentState('clips', [], historyScope);
+  const [active, setActive] = usePersistentState('active', 0, historyScope);
+  const [page, setPage] = usePersistentState('page', 1, historyScope);
+  const [loadedPage, setLoadedPage] = usePersistentState('loadedPage', 0, historyScope);
+  const [hasMore, setHasMore] = usePersistentState('hasMore', false, historyScope);
   const [retry, setRetry] = useState(0);
   const [error, setError] = useState('');
   const commentsOpen = Boolean(commentsId && clips[active]?._id === commentsId);
+  useElementScrollRestoration('shorts-feed', feed, clips.length > 0);
 
   useEffect(() => {
     let current = true;

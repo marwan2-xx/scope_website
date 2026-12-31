@@ -4,16 +4,18 @@ import { api } from '../api.js';
 import { useToast } from '../context/ToastContext.jsx';
 import ClipCard from '../components/ClipCard.jsx';
 import { Loading, ErrorBox, Empty } from '../components/States.jsx';
+import { usePersistentState, useWindowScrollRestoration } from '../useHistoryMemory.js';
 
 export default function MyClips({ moderation = false }) {
   const toast = useToast();
   const [clips, setClips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = usePersistentState('search', '');
+  const [page, setPage] = usePersistentState('page', 1);
   const [pages, setPages] = useState(0);
   const [revision, setRevision] = useState(0);
+  useWindowScrollRestoration(!loading);
   const reload = () => setRevision((current) => current + 1);
 
   useEffect(() => {
@@ -58,7 +60,7 @@ export default function MyClips({ moderation = false }) {
           setPage(1);
         }}>
           <input className="grow" type="search" name="q" aria-label="Search clips"
-            placeholder="Search clips by title or game" />
+            defaultValue={search} placeholder="Search clips by title or game" />
           <button className="btn btn-ghost" type="submit">Search</button>
         </form>
       )}

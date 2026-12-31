@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useSearchParams } from 'react-router-dom';
 import { ESPORTS_GAMES } from '../components/GameField.jsx';
 import { Loading, ErrorBox, Empty } from '../components/States.jsx';
+import { usePersistentState, useWindowScrollRestoration } from '../useHistoryMemory.js';
 
 export default function Home() {
   const { user } = useAuth();
@@ -14,7 +15,7 @@ export default function Home() {
   const search = params.get('q') || '';
   const game = params.get('game') || '';
   const page = Math.max(1, parseInt(params.get('page'), 10) || 1);
-  const [sortOverride, setSort] = useState(null);
+  const [sortOverride, setSort] = usePersistentState('sortOverride', null);
   const sort = sortOverride ?? user?.clipSort ?? 'newest';
   const preferredGames = user?.preferredGames;
   const legacyPreferredGame = user?.preferredGame;
@@ -22,6 +23,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [tick, setTick] = useState(0);
+  useWindowScrollRestoration(!loading);
 
   const updateParam = (key, value, replace = false) => {
     const next = new URLSearchParams(params);
