@@ -40,8 +40,7 @@ export const api = {
   del: (p) => request('DELETE', p),
 };
 
-// fetch() can't report upload progress, so uploads use XHR
-export function uploadClip(formData, onProgress) {
+function uploadMultipart(formData, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${API}/api/clips`);
@@ -50,7 +49,7 @@ export function uploadClip(formData, onProgress) {
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
     xhr.onload = () => {
       let data = {};
-      try { data = JSON.parse(xhr.responseText); } catch { /* ignore */ }
+      try { data = JSON.parse(xhr.responseText); } catch {}
       xhr.status >= 200 && xhr.status < 300
         ? resolve(data)
         : reject(new ApiError(toMessage(data, 'Upload failed'), xhr.status));
@@ -58,6 +57,42 @@ export function uploadClip(formData, onProgress) {
     xhr.onerror = () => reject(new ApiError("Cannot reach the server", 0));
     xhr.send(formData);
   });
+}
+
+function putToStorage(uploadUrl, file, contentType, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl);
+    xhr.setRequestHeader('Content-Type', contentType);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () => {
+      xhr.status >= 200 && xhr.status < 300
+        ? resolve()
+        : reject(new ApiError('Upload failed', xhr.status));
+    };
+    xhr.onerror = () => reject(new ApiError("Cannot reach media storage", 0));
+    xhr.send(file);
+  });
+}
+
+export async function uploadClip(formData, onProgress) {
+  const file = formData.get('video');
+  if (!(file instanceof File)) return uploadMultipart(formData, onProgress);
+
+  const init = await api.post('/clips/upload-url', {
+    contentType: file.type,
+    size: file.size,
+  });
+  if (!init.uploadUrl) return uploadMultipart(formData, onProgress);
+
+  await putToStorage(init.uploadUrl, file, file.type, onProgress);
+
+  const payload = { objectKey: init.objectKey };
+  for (const field of ['title', 'description', 'game']) {
+    const value = formData.get(field);
+    if (value !== null) payload[field] = String(value);
+  }
+  return api.post('/clips/direct', payload);
 }
 
 const mediaOrigin = import.meta.env.VITE_MEDIA_URL?.replace(/\/+$/, '');

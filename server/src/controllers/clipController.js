@@ -18,7 +18,8 @@ const SORTS = {
 };
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
+const MAX_CLIP_BYTES = 150_000_000;
+const RAW_UPLOAD_KEY = /^\/uploads\/raw\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.mp4$/;
 const canModify = (clip, user) => user.role === 'admin' || clip.uploader?.equals(user._id);
 
 function queueEdit(clip) {
@@ -52,6 +53,51 @@ exports.createClip = asyncHandler(async (req, res) => {
     throw err;
   } finally {
     if (media.enabled) await fs.rm(req.file.path, { force: true }).catch(console.error);
+  }
+});
+
+exports.createUploadUrl = asyncHandler(async (req, res) => {
+  if (!media.enabled) return res.json({ direct: false });
+  const { contentType, size } = req.body || {};
+  if (contentType !== 'video/mp4') throw httpError(400, 'Only MP4 videos are allowed');
+  if (!Number.isInteger(size) || size <= 0 || size > MAX_CLIP_BYTES) {
+    throw httpError(400, 'Video file must be between 1 byte and 150 MB');
+  }
+  const objectKey = `/uploads/raw/${randomUUID()}.mp4`;
+  const uploadUrl = await media.presignUpload(objectKey, size, contentType);
+  res.json({ direct: true, uploadUrl, objectKey });
+});
+
+exports.createDirectClip = asyncHandler(async (req, res) => {
+  if (!media.enabled) throw httpError(503, 'Direct upload is unavailable');
+  const body = req.body || {};
+  const { objectKey } = body;
+  if (typeof objectKey !== 'string' || !RAW_UPLOAD_KEY.test(objectKey)) {
+    throw httpError(400, 'Invalid upload key');
+  }
+  const existing = await Clip.exists({ originalFile: objectKey });
+  if (existing) throw httpError(409, 'This upload has already been finalized');
+
+  const object = await media.headObject(objectKey);
+  if (!object) throw httpError(400, 'Uploaded video was not found');
+  if (!object.size || object.size > MAX_CLIP_BYTES || object.contentType !== 'video/mp4') {
+    await media.deleteFile(objectKey).catch(console.error);
+    throw httpError(400, 'Uploaded video must be an MP4 up to 150 MB');
+  }
+
+  try {
+    const clip = await Clip.create({
+      title: body.title,
+      description: body.description,
+      game: body.game,
+      originalFile: objectKey,
+      status: 'draft',
+      uploader: req.user._id,
+    });
+    res.status(201).json({ clip });
+  } catch (err) {
+    await media.deleteFile(objectKey).catch(console.error);
+    throw err;
   }
 });
 

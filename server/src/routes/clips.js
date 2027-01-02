@@ -17,10 +17,12 @@ router.get('/:id/likes', (req, res, next) => req.headers.authorization ? protect
 router.patch('/:id/likes', protect, likes.setLike);
 router.get('/:id/reactions', (req, res, next) => req.headers.authorization ? protect(req, res, next) : next(), likes.getReactions);
 router.patch('/:id/reactions', protect, likes.setReaction);
+
 router.post('/', protect, upload.single('video'), c.createClip);
 router.patch('/:id', protect, c.updateClip);
 router.delete('/:id', protect, c.deleteClip);
-
+router.post('/upload-url', protect, c.createUploadUrl);
+router.post('/direct', protect, c.createDirectClip);
 router.get('/:clipId/comments', cc.getComments);
 router.post('/:clipId/comments', protect, cc.addComment);
 

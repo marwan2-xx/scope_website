@@ -8,6 +8,7 @@ const {
   S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand,
   DeleteObjectCommand, DeleteObjectsCommand, ListObjectsV2Command,
 } = require('@aws-sdk/client-s3');
+const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const createR2Budget = require('./r2Budget');
 
 const root = path.resolve(__dirname, '../..');
@@ -66,6 +67,33 @@ async function uploadFile(url, file = path.join(root, objectKey(url)), metadata)
     }));
   } finally {
     body.destroy();
+  }
+}
+
+async function presignUpload(url, size, contentType = 'video/mp4', expiresIn = 900) {
+  if (!client) throw new Error('Object storage is not configured');
+  await reserveRequest('write', size);
+  return getSignedUrl(
+    client,
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: objectKey(url),
+      ContentType: contentType,
+      ContentLength: size,
+    }),
+    { expiresIn, signableHeaders: new Set(['content-type', 'content-length']) },
+  );
+}
+
+async function headObject(url) {
+  if (!client) return null;
+  await reserveRequest('read');
+  try {
+    const object = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: objectKey(url) }));
+    return { size: object.ContentLength, contentType: object.ContentType };
+  } catch (error) {
+    if (error.$metadata?.httpStatusCode === 404) return null;
+    throw error;
   }
 }
 
@@ -187,4 +215,4 @@ async function serve(req, res, next) {
   }
 }
 
-module.exports = { enabled: Boolean(client), uploadFile, uploadDirectory, withSource, deleteFile, deleteDirectory, serve };
+module.exports = { enabled: Boolean(client), uploadFile, presignUpload, headObject, uploadDirectory, withSource, deleteFile, deleteDirectory, serve };

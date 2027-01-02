@@ -1,3 +1,4 @@
+const RENDER_ORIGIN = 'https://scope-api-h3n6.onrender.com';
 const contentTypes = {
   m3u8: 'application/vnd.apple.mpegurl',
   ts: 'video/mp2t',
@@ -9,9 +10,30 @@ const contentTypes = {
 // Only serve playback assets and profile images. Original uploads stay on the API.
 const publicMedia = /^\/uploads\/(?:media(?:\/[a-zA-Z0-9_-]+)+\.(?:m3u8|ts|jpg)|avatars\/[a-zA-Z0-9_-]+\.(?:jpg|png|webp))$/;
 
+async function proxyToRender(request, url) {
+  const headers = new Headers(request.headers);
+  headers.delete('host');
+
+  const init = {
+    method: request.method,
+    headers,
+    redirect: 'manual',
+  };
+
+  if (request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'OPTIONS' && request.body) {
+    init.body = request.body;
+  }
+
+  return fetch(`${RENDER_ORIGIN}${url.pathname}${url.search}`, init);
+}
+
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname } = url;
+    if (pathname.startsWith('/api/') || pathname.startsWith('/uploads/raw/')) {
+      return proxyToRender(request, url);
+    }
     const headers = new Headers({ 'Cache-Control': 'no-store' });
     if (!publicMedia.test(pathname)) return new Response('Not found', { status: 404, headers });
     if (!env.MEDIA_BUCKET || !env.APP_ORIGIN) {
