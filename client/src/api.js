@@ -1,4 +1,9 @@
-export const API = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const mediaOrigin = import.meta.env.VITE_MEDIA_URL?.replace(/\/+$/, '');
+export const API = (
+  (!import.meta.env.DEV && mediaOrigin) ||
+  import.meta.env.VITE_API_URL ||
+  'http://localhost:5000'
+).replace(/\/+$/, '');
 const TOKEN_KEY = 'scope_token';
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
@@ -95,7 +100,6 @@ export async function uploadClip(formData, onProgress) {
   return api.post('/clips/direct', payload);
 }
 
-const mediaOrigin = import.meta.env.VITE_MEDIA_URL?.replace(/\/+$/, '');
 
 export const fileUrl = (p) => {
   if (!p) return '';
